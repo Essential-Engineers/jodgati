@@ -146,7 +146,7 @@ def _extract_qty(s: str, out: Normalised) -> str:
     s = re.sub(rf"(?<![\d.]){num}\s+[xX]\s+{num}(?![\d.])", _pair, s)
     patterns: list[tuple[str, str]] = [
         (rf"\b(?:qty|quantity|qnty|matra|मात्रा)\s*[:=\-]?\s*(\d{{1,4}})\s*{UNIT_SET}(?![A-Za-z])", "set"),
-        (rf"\b(?:qty|quantity|qnty|matra|मात्रा)\s*[:=\-]?\s*(\d{{1,4}})", "pcs"),
+        (r"\b(?:qty|quantity|qnty|matra|मात्रा)\s*[:=\-]?\s*(\d{1,4})", "pcs"),
         (rf"(?<![A-Za-z0-9])(\d{{1,4}})\s*{UNIT_SET}(?![A-Za-z])", "set"),
         (rf"(?<![A-Za-z0-9])(\d{{1,4}})\s*{UNIT_PCS}(?![A-Za-z])", "pcs"),
         (r"(?<![A-Za-z0-9])[xX]\s*(\d{1,4})(?![0-9])", "pcs"),

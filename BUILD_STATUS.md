@@ -13,7 +13,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | M4 Matching, ranking, waves, requests, deals, hand-off | DONE | `tests/test_flow.py` (full journey, waves on clock, idempotency) |
 | M5 Conversation engine (en/hi/mr), vernier route | DONE | 165 string keys; Hindi/Marathi need native review (LO-4) |
 | M6 Web chat simulator + REST API | DONE | 3-phone live demo with request radar, timeline and hand-off tracks; checked by headless screenshots |
-| M7 Telegram adapter | TODO | |
+| M7 Telegram adapter | WIP | written on python-telegram-bot 22.8 long polling; imports verified; needs a BotFather token for a live test. Link a phone with `/start u<user_id>` |
 | M8 Dashboard, My stores | DONE (web) | dashboard (AN-1 to AN-6, member map), My stores with upload preview, review queue, confirm all |
 | M9 Vision (markings, register) + fixtures | TODO | |
 | M10 Capture app (Expo) | TODO | |
