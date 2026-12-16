@@ -12,7 +12,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | M3 Intake: chat line, Excel/CSV mapper, merge, units, review queue | DONE | `tests/test_intake.py`, `test_stock_by_chat` |
 | M4 Matching, ranking, waves, requests, deals, hand-off | DONE | `tests/test_flow.py` (full journey, waves on clock, idempotency) |
 | M5 Conversation engine (en/hi/mr), vernier route | DONE | 165 string keys; Hindi/Marathi need native review (LO-4) |
-| M6 Web chat simulator + REST API | TODO | |
+| M6 Web chat simulator + REST API | WIP | REST API done (`tests/test_api.py`); web UI next |
 | M7 Telegram adapter | TODO | |
 | M8 Dashboard, My stores | TODO | |
 | M9 Vision (markings, register) + fixtures | TODO | |
