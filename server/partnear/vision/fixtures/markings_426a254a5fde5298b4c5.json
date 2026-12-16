@@ -1,0 +1,14 @@
+{
+ "task": "markings",
+ "model": null,
+ "source": "synthetic-demo",
+ "image": "demo-markings.jpg",
+ "output": {
+  "legible": true,
+  "text": "SKF 6205-2RS1/C3 MADE IN INDIA",
+  "part_numbers": [
+   "6205-2RS1/C3"
+  ],
+  "brand": "SKF"
+ }
+}

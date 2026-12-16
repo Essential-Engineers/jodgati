@@ -15,7 +15,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | M6 Web chat simulator + REST API | DONE | 3-phone live demo with request radar, timeline and hand-off tracks; checked by headless screenshots |
 | M7 Telegram adapter | WIP | written on python-telegram-bot 22.8 long polling; imports verified; needs a BotFather token for a live test. Link a phone with `/start u<user_id>` |
 | M8 Dashboard, My stores | DONE (web) | dashboard (AN-1 to AN-6, member map), My stores with upload preview, review queue, confirm all |
-| M9 Vision (markings, register) + fixtures | TODO | |
+| M9 Vision (markings, register) + fixtures | DONE | `tests/test_vision.py`; Claude `claude-opus-5-5` with server-side refusal fallback, effort low, JSON schema output; live calls need ANTHROPIC_API_KEY, otherwise fixtures only |
 | M10 Capture app (Expo) | TODO | |
 | M11 E2E test, README | TODO | |
 | M12 Photo measurement (P1) | TODO | |
@@ -44,10 +44,15 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | AN-1 to AN-6 dashboard | DONE | AN-5 map is an offline SVG, no tiles |
 | ST-7, ST-9 My stores (web) | DONE | stale lines shown as "may have" |
 
+| ID-10 marking read through the canonical check | DONE | model only transcribes; engine decides |
+| ST-2 register photo to rows, review queue | DONE | |
+| AD-4 fixture mode | DONE | live responses are recorded to `vision/fixtures/`; demo photos in `demo/` are synthetic |
+
 ## How to run (dev)
 - Server: `cd server && uv run uvicorn partnear.api.main:app --port 8765` (port 8000 is taken on the build laptop)
 - Web dev: `cd web && npm install && npm run dev` (proxies /api to 8765), or `npm run build` to serve from the server at http://localhost:8765
 
 ## Open items
+- Replace `demo/demo-register.jpg` with a real register photo (written consent), then run it once online to record a fixture.
 - Hindi and Marathi strings: generated from `server/scripts/gen_i18n.py`; need native-speaker review.
 - 6208 width: igus 18 mm vs Bearingworks 15 mm. Using 18; verify against a manufacturer catalogue.

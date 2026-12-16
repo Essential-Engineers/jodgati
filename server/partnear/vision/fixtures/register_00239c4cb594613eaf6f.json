@@ -1,0 +1,50 @@
+{
+ "task": "register",
+ "model": null,
+ "source": "synthetic-demo",
+ "image": "demo-register.jpg",
+ "output": {
+  "rows": [
+   {
+    "raw": "Bearing 6206 ZZ",
+    "qty": 4,
+    "unit": "nos"
+   },
+   {
+    "raw": "Oil seal 40x62x8 TC",
+    "qty": 10,
+    "unit": null
+   },
+   {
+    "raw": "V belt B-48",
+    "qty": 3,
+    "unit": null
+   },
+   {
+    "raw": "6305 2RS C3",
+    "qty": 2,
+    "unit": "nos"
+   },
+   {
+    "raw": "Grease 1 kg",
+    "qty": 1,
+    "unit": null
+   },
+   {
+    "raw": "6204 zz",
+    "qty": 1,
+    "unit": "set"
+   },
+   {
+    "raw": "brg 6206-zz skf",
+    "qty": 2,
+    "unit": null
+   },
+   {
+    "raw": "chain 08B-1 (5 ft)",
+    "qty": 1,
+    "unit": null
+   }
+  ]
+ }
+}
