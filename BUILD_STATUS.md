@@ -8,10 +8,10 @@ Legend: DONE (verified), WIP, TODO, CUT.
 |---|---|---|
 | M0 Repo, uv project, pytest | DONE | `uv run pytest` |
 | M1 Identification engine (ID-1 to ID-9, ID-13), tables with sources | DONE | 142 golden tests pass (`server/tests/test_golden_ident.py`) |
-| M2 Data model, event log, sim clock, seed | TODO | |
-| M3 Intake: chat line, Excel mapper | TODO | |
-| M4 Matching, ranking, waves, requests, deals | TODO | |
-| M5 Conversation engine (en/hi/mr), vernier route | TODO | |
+| M2 Data model, event log, sim clock, seed | DONE | `seed.py`: 18 synthetic members, 418 stock lines, 28 history requests |
+| M3 Intake: chat line, Excel/CSV mapper, merge, units, review queue | DONE | `tests/test_intake.py`, `test_stock_by_chat` |
+| M4 Matching, ranking, waves, requests, deals, hand-off | DONE | `tests/test_flow.py` (full journey, waves on clock, idempotency) |
+| M5 Conversation engine (en/hi/mr), vernier route | DONE | 165 string keys; Hindi/Marathi need native review (LO-4) |
 | M6 Web chat simulator + REST API | TODO | |
 | M7 Telegram adapter | TODO | |
 | M8 Dashboard, My stores | TODO | |
@@ -33,5 +33,14 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | ID-8, ID-9 vernier snap | DONE (engine) | bot flow in M5 |
 | ID-13 alias lookup | DONE (engine) | persistence in M2 |
 
+| MA-1 to MA-3 matching, ranking, dealers by category | DONE | `core/matching.py` |
+| BC-1 to BC-5, BC-8 to BC-10 waves, blind alerts, idempotent replies | DONE | `core/flow.py` |
+| RQ-1 to RQ-6 request lifecycle, Rs saved | DONE | Rs saved counts line-down requests only |
+| DL-1 to DL-4, DL-6 reveal, sell/borrow, parallel hand-off, acceptance log | DONE | |
+| ST-1 to ST-6 intake | DONE (server) | upload UI in M8 |
+| ON-1, ON-7 language pick, terms | DONE | |
+| AD-1, AD-3 seed, simulated clock | DONE | AD-2 reset = re-run seed |
+
 ## Open items
+- Hindi and Marathi strings: generated from `server/scripts/gen_i18n.py`; need native-speaker review.
 - 6208 width: igus 18 mm vs Bearingworks 15 mm. Using 18; verify against a manufacturer catalogue.
