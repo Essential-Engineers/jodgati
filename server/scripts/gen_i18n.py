@@ -79,6 +79,7 @@ k("alert.you_have_tier", "Your {have} ({ago}) is {tier}: {reasons}.", "आपक
 k("alert.may_have", "Stock record is old, please check the shelf.", "स्टॉक रिकॉर्ड पुराना है, कृपया रैक देखें।", "स्टॉक नोंद जुनी आहे, कृपया रॅक तपासा.")
 k("alert.dealer", "You deal in this category. Do you stock it?", "आप यह सामान रखते हैं। क्या स्टॉक में है?", "तुम्ही हा माल ठेवता. स्टॉकमध्ये आहे का?")
 k("alert.repair", "No stock found nearby. Can you repair the old part or make one?", "पास में स्टॉक नहीं मिला। क्या पुराना पार्ट रिपेयर कर सकते हैं या बना सकते हैं?", "जवळ स्टॉक मिळाला नाही. जुना पार्ट दुरुस्त करू शकता किंवा बनवू शकता का?")
+k("alert.off_hours", "Sent outside your working hours. Reply when you can.", "आपके काम के समय के बाहर भेजा। जब हो सके जवाब दें।", "तुमच्या कामाच्या वेळेबाहेर पाठवले. जमेल तेव्हा उत्तर द्या.")
 k("alert.blind", "The requester's name is shared only after you say yes.", "आपके हाँ कहने के बाद ही मांगने वाले का नाम दिखेगा।", "तुम्ही होय म्हटल्यावरच मागणाऱ्याचे नाव दिसेल.")
 k("alert.full", "{body}", "{body}", "{body}")
 k("alert.already_sourced", "Thanks! This part has already been sourced.", "धन्यवाद! यह पार्ट मिल चुका है।", "धन्यवाद! हा पार्ट मिळाला आहे.")
@@ -117,6 +118,7 @@ k("ho.already", "Already recorded.", "पहले ही दर्ज है।
 
 # requests
 k("req.wave_sent", "Asked {n} likely holders (round {wave}).", "{n} संभावित लोगों से पूछा (राउंड {wave})।", "{n} संभाव्य लोकांना विचारले (फेरी {wave}).")
+k("req.off_hours", "It is outside working hours, so we ask 24x7 plants first. Others will see it when they open.", "अभी काम का समय नहीं है, इसलिए पहले 24x7 चलने वाले प्लांट से पूछ रहे हैं। बाकी खुलने पर देखेंगे।", "आता कामाची वेळ नाही, म्हणून आधी 24x7 चालणाऱ्या प्लांटना विचारत आहोत. इतर उघडल्यावर पाहतील.")
 k("req.unfilled", "Nobody nearby has {part}. Try the OEM or an online seller (usually 2 to 5 days). We logged it so the cluster can pool this part.", "पास में किसी के पास {part} नहीं है। OEM या ऑनलाइन देखें (आमतौर पर 2 से 5 दिन)। हमने दर्ज किया ताकि क्लस्टर यह पार्ट रख सके।", "जवळ कोणाकडेही {part} नाही. OEM किंवा ऑनलाइन पहा (साधारण 2 ते 5 दिवस). क्लस्टरने हा पार्ट ठेवावा म्हणून नोंद केली.")
 k("req.cancelled", "Request cancelled.", "मांग रद्द।", "मागणी रद्द.")
 k("req.none_active", "You have no open requests.", "आपकी कोई खुली मांग नहीं है।", "तुमची कोणतीही उघडी मागणी नाही.")

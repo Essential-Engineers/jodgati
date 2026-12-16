@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..ident.spec import TIER_WEIGHT, Spec, Tier, compare
+from . import clock
 from .models import Member, Stock
 
 ROAD_FACTOR = 1.35  # straight line to road distance
@@ -49,6 +50,17 @@ class Match:
             "days_since": self.days_since,
             "may_have": self.may_have,
         }
+
+
+def is_open(m: Member, now_utc: dt.datetime) -> bool:
+    """BC-6: 24x7 members are always open; others by their hours and working days (IST)."""
+    if m.is_24x7:
+        return True
+    h = m.hours or {}
+    local = clock.ist(now_utc)
+    days = h.get("days", [0, 1, 2, 3, 4, 5])
+    hhmm = local.strftime("%H:%M")
+    return local.weekday() in days and h.get("open", "09:00") <= hhmm < h.get("close", "18:00")
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

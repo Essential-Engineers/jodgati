@@ -43,6 +43,7 @@ const S: Record<string, Record<Lang, string>> = {
   shoot: { en: "Take photo", hi: "फ़ोटो लें", mr: "फोटो घ्या" },
   back: { en: "Back", hi: "वापस", mr: "मागे" },
   uploading: { en: "Checking the photo", hi: "फ़ोटो जांच रहे हैं", mr: "फोटो तपासत आहोत" },
+  server_error: { en: "The server could not use this photo. Retake it.", hi: "सर्वर यह फ़ोटो इस्तेमाल नहीं कर पाया। फिर से लें।", mr: "सर्व्हरला हा फोटो वापरता आला नाही. पुन्हा घ्या." },
   saved_offline: { en: "No network. Saved, will upload when online.", hi: "नेटवर्क नहीं। सेव है, ऑनलाइन होते ही अपलोड होगा।", mr: "नेटवर्क नाही. सेव्ह केले, ऑनलाइन झाल्यावर अपलोड होईल." },
   retake: { en: "Retake", hi: "फिर से लें", mr: "पुन्हा घ्या" },
   read_as: { en: "Read as", hi: "पढ़ा गया", mr: "वाचले" },
@@ -96,14 +97,27 @@ const ENDPOINT: Record<Mode, string> = {
   register: "/api/stock/register-photo",
 };
 
+export class OfflineError extends Error {}
+export class ServerError extends Error {
+  constructor(public status: number) {
+    super(`server ${status}`);
+  }
+}
+
 export async function upload(settings: Settings, item: OutboxItem): Promise<any> {
   const fd = new FormData();
-  fd.append("file", new File(item.uri) as any);
+  // explicit filename: without one the server reads the part as text, not a file
+  (fd as any).append("file", new File(item.uri), `${item.mode}-${item.id}.jpg`);
   fd.append("user_id", String(settings.userId));
   fd.append("member_id", String(settings.memberId));
   fd.append("lang", settings.lang);
-  const r = await fetch(`${settings.server}${ENDPOINT[item.mode]}`, { method: "POST", body: fd });
-  if (!r.ok) throw new Error(`${r.status}`);
+  let r;
+  try {
+    r = await fetch(`${settings.server}${ENDPOINT[item.mode]}`, { method: "POST", body: fd });
+  } catch {
+    throw new OfflineError("offline");
+  }
+  if (!r.ok) throw new ServerError(r.status);
   return r.json();
 }
 
@@ -158,7 +172,11 @@ export async function flush(settings: Settings): Promise<{ item: OutboxItem; res
       const result = await upload(settings, item);
       await remove(item.id);
       done.push({ item, result });
-    } catch {
+    } catch (e) {
+      if (e instanceof ServerError) {
+        await remove(item.id); // the server rejected it; retrying will not help
+        continue;
+      }
       break; // still offline; keep order
     }
   }

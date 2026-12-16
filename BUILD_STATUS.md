@@ -17,7 +17,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | M8 Dashboard, My stores | DONE (web) | dashboard (AN-1 to AN-6, member map), My stores with upload preview, review queue, confirm all |
 | M9 Vision (markings, register) + fixtures | DONE | `tests/test_vision.py`; Claude `claude-opus-5-5` with server-side refusal fallback, effort low, JSON schema output; live calls need ANTHROPIC_API_KEY, otherwise fixtures only |
 | M10 Capture app (Expo SDK 58) | DONE (not yet on a device) | typecheck clean, Android bundle exports, expo-doctor 20/20. Modes, level bubble, level-gated shutter, auto-capture, offline outbox, review, My stores, en/hi/mr |
-| M11 E2E test, README | WIP | README with run steps and demo script done; offline run and device test pending |
+| M11 E2E test, README | DONE (server + web) | full journey driven through the live API and checked by screenshots; device and live Telegram not yet tested |
 | M12 Photo measurement (P1) | DONE (synthetic) | `tests/test_measure.py` on rendered photos: ArUco homography, bore and OD fit, height correction, retake reasons. Real-bearing accuracy (VR-3) not measured yet |
 
 ## Requirement detail
@@ -35,6 +35,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 
 | MA-1 to MA-3 matching, ranking, dealers by category | DONE | `core/matching.py` |
 | BC-1 to BC-5, BC-8 to BC-10 waves, blind alerts, idempotent replies | DONE | `core/flow.py` |
+| BC-6 nights and Sundays: open/24x7 members first, off-hours note | DONE | `test_sunday_night_asks_24x7_plants_first`; demo button 'Sunday 22:00' |
 | RQ-1 to RQ-6 request lifecycle, Rs saved | DONE | Rs saved counts line-down requests only |
 | DL-1 to DL-4, DL-6 reveal, sell/borrow, parallel hand-off, acceptance log | DONE | |
 | ST-1 to ST-6 intake | DONE (server) | upload UI in M8 |

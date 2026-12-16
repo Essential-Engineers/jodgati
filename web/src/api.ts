@@ -41,3 +41,8 @@ export function simDate(iso?: string): string {
   const d = new Date(iso + "Z");
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 }
+
+export function simDay(iso?: string): string {
+  if (!iso) return "";
+  return new Date(iso + "Z").toLocaleDateString("en-IN", { weekday: "short", timeZone: "Asia/Kolkata" });
+}

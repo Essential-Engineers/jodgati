@@ -189,3 +189,34 @@ def test_join_flow_creates_unvouched_member(env):
     press(s, u, "terms:ok")
     handle(s, u, {"text": "6205 2rs c3 x1 urgent"}); s.commit()
     assert last(s, u).key == "need.confirm"
+
+
+def test_sunday_night_asks_24x7_plants_first(env):
+    s, p = env
+    clock.set_to(clock.next_sunday_night())
+    req = flow.create_request(s, p["requester"], "BRG-DGBB:25x52x15:clr=C3:seal=contact2", 1, "line_down")
+    s.commit()
+    assert last(s, p["requester"], 3)[-1].key == "req.off_hours"
+    w1 = s.scalars(select(Broadcast).where(Broadcast.request_id == req.id, Broadcast.wave == 1)).all()
+    assert w1 == []  # H-12 is closed on Sunday night, so wave 1 is empty and wave 2 goes at once
+    w2 = s.scalars(select(Broadcast).where(Broadcast.request_id == req.id, Broadcast.wave == 2)
+                   .order_by(Broadcast.id)).all()
+    first = [member_code(s, b.member_id) for b in w2[:2]]
+    assert set(first) == {"B-05", "B-09"}  # the 24x7 mills
+    nb_alert = [o for o in s.scalars(select(Outbox).where(Outbox.user_id == p["neighbour"].id)).all()
+                if o.key == "alert.full"]
+    assert nb_alert
+    assert "कामाच्या वेळेबाहेर" in nb_alert[-1].text  # neighbour is Marathi; told it came outside their hours
+
+
+def test_reset_keeps_telegram_links(env):
+    s, p = env
+    u = p["neighbour"]
+    u.tg_chat_id, u.channel = "12345", "telegram"
+    s.commit()
+    s.close()
+    seed()
+    s2 = SessionLocal()
+    again = s2.get(User, u.id)
+    assert again.tg_chat_id == "12345" and again.channel == "telegram"
+    s2.close()

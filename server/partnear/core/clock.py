@@ -45,3 +45,38 @@ def reset() -> None:
 
 def state() -> dict:
     return {"now": now().isoformat(), "offset_min": round(_state["offset"] / 60, 2), "speed": _state["speed"]}
+
+
+IST = dt.timedelta(hours=5, minutes=30)
+
+
+def ist(t: dt.datetime | None = None) -> dt.datetime:
+    """Cluster local time (naive IST) for a naive-UTC instant."""
+    return (t or now()) + IST
+
+
+def set_to(target_utc: dt.datetime) -> dt.datetime:
+    """Jump the simulated clock to a given naive-UTC instant (speed kept)."""
+    with _lock:
+        real = _real()
+        _state["base_real"] = real
+        _state["offset"] = (target_utc - real).total_seconds()
+    return now()
+
+
+def working_morning(from_utc: dt.datetime | None = None) -> dt.datetime:
+    """11:00 IST today if today is Mon-Sat, else next Monday. Returned as naive UTC."""
+    local = ist(from_utc)
+    day = local.replace(hour=11, minute=0, second=0, microsecond=0)
+    while day.weekday() == 6:
+        day += dt.timedelta(days=1)
+    return day - IST
+
+
+def next_sunday_night(from_utc: dt.datetime | None = None) -> dt.datetime:
+    local = ist(from_utc)
+    day = local.replace(hour=22, minute=0, second=0, microsecond=0)
+    day += dt.timedelta(days=(6 - day.weekday()) % 7)
+    if day <= local:
+        day += dt.timedelta(days=7)
+    return day - IST

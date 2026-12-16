@@ -85,9 +85,11 @@ def _jitter(rng: random.Random, lat: float, lon: float, km: float = 1.5) -> tupl
 
 def seed(s: Session | None = None) -> dict:
     own = s is None
+    links = _telegram_links()
     init_db(drop=True)
     s = s or SessionLocal()
     clock.reset()
+    clock.set_to(clock.working_morning())  # demo starts on a working morning, whatever the real time
     rng = random.Random(42)
     now = clock.now()
     members: dict[str, Member] = {}
@@ -169,6 +171,10 @@ def seed(s: Session | None = None) -> dict:
     for text, count in UNMET_SEED:
         s.add(Unmet(spec_id=_spec(text), count=count, last_requested_at=now - dt.timedelta(days=rng.randint(1, 20))))
 
+    for uid, (chat, channel) in links.items():  # keep phones linked across "Reset demo data"
+        u = s.get(User, uid)
+        if u is not None:
+            u.tg_chat_id, u.channel = chat, channel
     log(s, "system", 0, "SEEDED", members=len(members), stock_lines=n_lines, history=hist)
     s.commit()
     out = {"members": len(members), "stock_lines": n_lines, "history_requests": hist,
@@ -220,6 +226,18 @@ def _history(s: Session, rng: random.Random, members: dict, users: dict, now: dt
                        created_at=first_yes))
         n += 1
     return n
+
+
+def _telegram_links() -> dict[int, tuple[str, str]]:
+    from sqlalchemy import inspect, select
+
+    from .core.models import engine
+
+    if not inspect(engine).has_table("user"):
+        return {}
+    with SessionLocal() as s:
+        rows = s.execute(select(User.id, User.tg_chat_id, User.channel).where(User.tg_chat_id.is_not(None))).all()
+    return {r[0]: (r[1], r[2]) for r in rows}
 
 
 def _check_table() -> None:

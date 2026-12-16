@@ -5,7 +5,7 @@ import { Accelerometer } from "expo-sensors";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { C } from "./theme";
-import { enqueue, Mode, remove, Settings, t, upload } from "./lib";
+import { enqueue, Mode, OfflineError, remove, Settings, t, upload } from "./lib";
 
 const LEVEL_DEG = 6; // shutter allowed below this tilt
 const AUTO_DEG = 4; // auto-capture below this tilt, held for AUTO_MS
@@ -30,6 +30,7 @@ export default function CaptureScreen({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const levelSince = useRef<number | null>(null);
+  const armed = useRef(true); // auto-capture fires once per "bring the phone level" gesture
   const needsLevel = mode !== "markings";
 
   useEffect(() => {
@@ -48,10 +49,12 @@ export default function CaptureScreen({
   // auto-capture in Measure mode (CA-3)
   useEffect(() => {
     if (mode !== "measure" || busy || !ready) return;
-    if (tilt < AUTO_DEG) {
+    if (tilt > AUTO_DEG + 4) armed.current = true; // phone moved: allow the next auto shot
+    if (tilt < AUTO_DEG && armed.current) {
       if (levelSince.current === null) levelSince.current = Date.now();
       else if (Date.now() - levelSince.current > AUTO_MS) {
         levelSince.current = null;
+        armed.current = false;
         shoot();
       }
     } else levelSince.current = null;
@@ -69,8 +72,12 @@ export default function CaptureScreen({
         const result = await upload(settings, item);
         await remove(item.id);
         onDone(result, mode);
-      } catch {
-        setMsg(t(L, "saved_offline"));
+      } catch (e) {
+        if (e instanceof OfflineError) setMsg(t(L, "saved_offline"));
+        else {
+          await remove(item.id);
+          setMsg(t(L, "server_error"));
+        }
       }
     } finally {
       setBusy(false);

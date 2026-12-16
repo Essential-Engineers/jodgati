@@ -20,7 +20,7 @@ from ..convo.render import btn, part_label, reasons_text, tier_label, urgency_la
 from ..ident.spec import Spec, Tier, compare
 from . import clock
 from .events import log
-from .matching import category_members, find_matches
+from .matching import category_members, find_matches, is_open
 from .models import Broadcast, Deal, HandoffTask, Member, Outbox, Request, Stock, Unmet, User
 
 WAVE_MIN = {2: 10, 3: 25, 4: 40}  # minutes after first broadcast (BC-1 to BC-4)
@@ -90,6 +90,11 @@ def start_broadcast(s: Session, req: Request) -> None:
     req.status = "BROADCASTING"
     req.broadcast_at = clock.now()
     log(s, "request", req.id, "BROADCASTING")
+    local = clock.ist()
+    if local.weekday() == 6 or not ("09:00" <= local.strftime("%H:%M") < "18:00"):
+        ru = s.get(User, req.requester_user_id)
+        notify(s, ru, "req.off_hours")
+        log(s, "request", req.id, "OFF_HOURS_ROUTING")
     _advance(s, req, force_wave=1)
 
 
@@ -102,18 +107,20 @@ def _wave_candidates(s: Session, req: Request, wave: int) -> list:
     now = clock.now()
     asked = _asked_member_ids(s, req)
     matches = [m for m in find_matches(s, req.spec_id, requester, now, req.qty) if m.member.id not in asked]
+    open_first = lambda ms: sorted(ms, key=lambda m: not is_open(m.member, now))  # noqa: E731 (stable sort)
     if wave == 1:
-        picked = [m for m in matches if m.tier == Tier.EXACT and m.distance_km <= W1_KM]
+        # BC-6: outside hours, wave 1 only goes to members who are open (24x7 first); the rest wait for wave 2
+        picked = [m for m in matches if m.tier == Tier.EXACT and m.distance_km <= W1_KM and is_open(m.member, now)]
         return picked[:W1_MAX]
     if wave == 2:
-        stocked = [m for m in matches if m.reach > 0.05][:W2_MAX]
+        stocked = open_first([m for m in matches if m.reach > 0.05])[:W2_MAX]
         ids = {m.member.id for m in stocked}
-        dealers = [d for d in category_members(s, req.spec_id, requester, ("dealer",))
-                   if d.member.id not in asked and d.member.id not in ids and d.reach > 0.05]
+        dealers = open_first([d for d in category_members(s, req.spec_id, requester, ("dealer",))
+                              if d.member.id not in asked and d.member.id not in ids and d.reach > 0.05])
         return stocked + dealers[:3]
     if wave == 3:
-        return [r for r in category_members(s, req.spec_id, requester, ("repair",))
-                if r.member.id not in asked and r.reach > 0.05][:W3_MAX]
+        return open_first([r for r in category_members(s, req.spec_id, requester, ("repair",))
+                           if r.member.id not in asked and r.reach > 0.05])[:W3_MAX]
     return []
 
 
@@ -155,6 +162,8 @@ def _send_alert(s: Session, u: User, req: Request, b: Broadcast, m, requester: M
         lines.append(t(L, "alert.repair"))
     else:
         lines.append(t(L, "alert.dealer"))
+    if not is_open(m.member, clock.now()):
+        lines.append(t(L, "alert.off_hours"))
     lines.append(t(L, "alert.blind"))
     buttons = [[btn(L, "b.have", f"bc:{b.id}:have"), btn(L, "b.no", f"bc:{b.id}:no")],
                [btn(L, "b.equiv", f"bc:{b.id}:equivalent")]]

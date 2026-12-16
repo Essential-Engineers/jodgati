@@ -124,6 +124,7 @@ def admin_seed():
 class ClockIn(BaseModel):
     advance_min: float | None = None
     speed: float | None = None
+    jump: str | None = None  # "work" (11:00 on a working day) | "sunday_night" (Sun 22:00 IST)
     tick: bool = True
 
 
@@ -134,6 +135,10 @@ def get_clock():
 
 @app.post("/api/admin/clock")
 def set_clock(body: ClockIn):
+    if body.jump == "work":
+        clock.set_to(clock.working_morning())
+    elif body.jump == "sunday_night":
+        clock.set_to(clock.next_sunday_night())
     if body.advance_min:
         clock.advance(body.advance_min)
     if body.speed is not None:
@@ -176,6 +181,7 @@ def sim_send(user_id: int, body: SimIn):
 async def sim_photo(user_id: int, file: UploadFile = File(...), caption: str = Form("")):
     data = await file.read()
     path = _save_upload(file.filename or "photo.jpg", data)
+    await _prefetch_vision("markings", path)
     with db() as s:
         u = _user(s, user_id)
         log(s, "user", u.id, "INBOUND", photo=path.name, text=caption or None)
@@ -263,6 +269,13 @@ def identify_vernier(body: VernierIn):
             "question": "ask_width" if len(hits) > 1 and body.w is None else None}
 
 
+async def _prefetch_vision(task: str, path: Path) -> None:
+    """Run the (possibly slow) live vision call off the event loop and outside the DB lock."""
+    from ..vision import llm
+
+    await asyncio.to_thread(llm.run, task, str(path))
+
+
 def _save_upload(name: str, data: bytes) -> Path:
     h = hashlib.sha256(data).hexdigest()
     ext = Path(name).suffix.lower() or ".bin"
@@ -277,6 +290,7 @@ async def identify_markings(file: UploadFile = File(...), user_id: int = Form(0)
 
     data = await file.read()
     path = _save_upload(file.filename or "photo.jpg", data)
+    await _prefetch_vision("markings", path)
     with db() as s:
         u = s.get(User, user_id) if user_id else None
         res = markings.read_markings(s, str(path), u)
@@ -499,6 +513,7 @@ async def register_photo(member_id: int = Form(...), file: UploadFile = File(...
 
     data = await file.read()
     path = _save_upload(file.filename or "register.jpg", data)
+    await _prefetch_vision("register", path)
     with db() as s:
         rows = register.extract_rows(s, str(path))
         if rows is None:

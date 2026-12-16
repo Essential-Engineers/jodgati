@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
-import { get, post, simTime } from "./api";
+import { get, post, simDay, simTime } from "./api";
 import Phone from "./Phone";
 import Radar, { code } from "./Radar";
 
 const EVENT_TEXT: Record<string, (p: any) => string> = {
   IDENTIFIED: () => "Part confirmed by the requester",
   BROADCASTING: () => "Search started",
-  WAVE_1: (p) => `Round 1: asked ${p.asked} exact holders within 15 km`,
+  WAVE_1: (p) => (p.asked ? `Round 1: asked ${p.asked} exact holders within 15 km` : "Round 1: no exact holder open within 15 km"),
   WAVE_2: (p) => `Round 2: asked ${p.asked} (equivalents, dealers, further away)`,
   WAVE_3: (p) => `Round 3: asked ${p.asked} repair shops`,
+  OFF_HOURS_ROUTING: () => "Outside working hours: 24x7 plants asked first",
   OFFERED: () => "Offer received",
   ACCEPTED: () => "Offer accepted. Pickup, approval and challan started",
   IN_TRANSIT: () => "Part picked up",
@@ -59,6 +60,11 @@ export default function Demo() {
     loadReq();
   }
 
+  async function jump(to: string) {
+    setClock(await post("/api/admin/clock", { jump: to }));
+    loadReq();
+  }
+
   async function reset() {
     setResetting(true);
     await post("/api/admin/seed");
@@ -76,11 +82,13 @@ export default function Demo() {
       <div className="controls">
         <div className="clock" aria-live="polite">
           <span className="clock-label">Cluster time</span>
-          <span className="clock-time">{clock ? simTime(clock.now) : "--:--"}</span>
-          {clock?.offset_min ? <span className="clock-skew">+{Math.round(clock.offset_min)} min simulated</span> : null}
+          <span className="clock-time">{clock ? `${simDay(clock.now)} ${simTime(clock.now)}` : "--:--"}</span>
+          {clock?.offset_min ? <span className="clock-skew">simulated</span> : null}
         </div>
         <button onClick={() => advance(10)}>Skip 10 min</button>
         <button onClick={() => advance(60)}>Skip 1 hour</button>
+        <button className="quiet" onClick={() => jump("sunday_night")}>Sunday 22:00</button>
+        <button className="quiet" onClick={() => jump("work")}>Working morning</button>
         <button className="quiet" onClick={reset} disabled={resetting}>
           {resetting ? "Resetting" : "Reset demo data"}
         </button>

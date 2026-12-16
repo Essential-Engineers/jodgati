@@ -20,6 +20,7 @@ from pathlib import Path
 FIXTURES = Path(__file__).parent / "fixtures"
 MODEL = os.environ.get("PARTNEAR_VISION_MODEL", "claude-opus-5-5")
 MAX_SIDE = 1800  # px; keeps uploads small and well under the API image limit
+_FAILED: set[str] = set()  # image keys whose live call failed in this process; not retried
 
 SCHEMAS = {
     "markings": {
@@ -109,14 +110,19 @@ def _live_allowed() -> bool:
 
 
 def run(task: str, image_path: str) -> dict | None:
+    """Blocking. Callers on the event loop should run it in a thread *before* taking the DB
+    lock (prefetch); the later call inside the lock is then a fixture hit."""
     data = Path(image_path).read_bytes()
     fx = fixture_path(task, data)
     if fx.exists():
         return json.loads(fx.read_text(encoding="utf-8"))["output"]
-    if not _live_allowed():
+    key = image_key(task, data)
+    if not _live_allowed() or key in _FAILED:
         return None
     out = _call(task, data, image_path)
-    if out is not None:
+    if out is None:
+        _FAILED.add(key)
+    else:
         FIXTURES.mkdir(parents=True, exist_ok=True)
         fx.write_text(json.dumps({"task": task, "model": MODEL, "source": "recorded", "output": out},
                                  ensure_ascii=False, indent=1), encoding="utf-8")
@@ -127,7 +133,7 @@ def _call(task: str, data: bytes, image_path: str) -> dict | None:
     import anthropic
 
     media, b64 = _prepare(data, image_path)
-    client = anthropic.Anthropic()
+    client = anthropic.Anthropic(timeout=30.0, max_retries=1)  # a demo cannot wait minutes
     try:
         resp = client.beta.messages.create(
             model=MODEL,

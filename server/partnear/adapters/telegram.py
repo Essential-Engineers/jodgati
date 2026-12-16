@@ -156,6 +156,9 @@ async def _on_photo(update, context) -> None:
     path = DATA_DIR / "uploads" / f"tg_{photo.file_unique_id}.jpg"
     path.parent.mkdir(parents=True, exist_ok=True)
     await f.download_to_drive(custom_path=str(path))
+    from ..vision import llm
+
+    await asyncio.to_thread(llm.run, "markings", str(path))  # slow call outside the DB lock
     await _inbound(update, {"photo": str(path), "caption": update.message.caption or ""})
 
 

@@ -26,7 +26,7 @@ Needs Python 3.12 with [uv](https://docs.astral.sh/uv/) and Node 22.
 ```bash
 cd server
 uv sync
-uv run pytest                      # 166 tests, including 142 golden identification cases
+uv run pytest                      # 169 tests, including 142 golden identification cases
 cd ../web && npm install && npm run build && cd ../server
 uv run uvicorn partnear.api.main:app --host 0.0.0.0 --port 8765
 ```
@@ -35,8 +35,9 @@ Open http://localhost:8765. The first start seeds a synthetic cluster (18 member
 Everything works offline: the web chat simulator stands in for WhatsApp/Telegram, fonts are bundled, and photo reads replay from recorded fixtures.
 
 ### Optional
-- **Telegram:** put `TELEGRAM_BOT_TOKEN=...` in `server/.env` (never commit it). On each phone, open the bot and send `/start u1` (requester), `/start u2` (neighbour), `/start u4` (dealer).
-- **Live photo reading:** set `ANTHROPIC_API_KEY`. Each new photo read is recorded to `server/partnear/vision/fixtures/` so it replays offline later.
+- **Secrets** go in `server/.env` (gitignored): `TELEGRAM_BOT_TOKEN=...`, `ANTHROPIC_API_KEY=...`.
+- **Telegram:** with the token set, the bot starts with the server. On each phone, open the bot and send `/start u1` (requester), `/start u2` (neighbour), `/start u4` (dealer).
+- **Live photo reading:** needs `ANTHROPIC_API_KEY` (model `claude-opus-5-5`, override with `PARTNEAR_VISION_MODEL`). Each new photo read is recorded to `server/partnear/vision/fixtures/` so it replays offline later.
 - **Capture app:** `cd capture && npm install && npx expo start`, scan the QR code with Expo Go on an Android phone on the same Wi-Fi, and enter the laptop's address (`http://<laptop-ip>:8765`).
 - **Measuring card:** print `demo/measuring-card.png` at actual size and check the bar is 100 mm.
 
@@ -47,5 +48,8 @@ Everything works offline: the web chat simulator stands in for WhatsApp/Telegram
 4. Approve, picked up, received, "Line restarted". The requester sees time to part and downtime saved.
 5. My stores: upload `demo/demo-register.jpg` as a register photo. Rows parse; "Grease 1 kg" and "6204 zz, 1 set" land in review.
 6. Cluster dashboard: median time to first yes, Rs saved, and the parts nobody nearby had.
+7. Nights and Sundays: press "Sunday 22:00" and send a request. Plants that run 24x7 are asked first; closed holders get it with an "outside your hours" note.
+
+"Reset demo data" always starts the cluster clock at 11:00 on a working day, so the script behaves the same at any real hour.
 
 All companies, people and stock in the demo are synthetic.
