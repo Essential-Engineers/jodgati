@@ -314,6 +314,18 @@ async def identify_measure(file: UploadFile = File(...), user_id: int = Form(0),
     return res
 
 
+@app.get("/api/card.png")
+def card_png():
+    import cv2
+    from fastapi.responses import Response
+
+    from ..measure.measure import card_image
+
+    ok, buf = cv2.imencode(".png", card_image())
+    return Response(buf.tobytes(), media_type="image/png",
+                    headers={"Content-Disposition": 'inline; filename="partnear-measuring-card.png"'})
+
+
 # ------------------------------------------------------------------ stock
 
 

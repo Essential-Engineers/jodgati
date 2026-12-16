@@ -18,7 +18,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | M9 Vision (markings, register) + fixtures | DONE | `tests/test_vision.py`; Claude `claude-opus-5-5` with server-side refusal fallback, effort low, JSON schema output; live calls need ANTHROPIC_API_KEY, otherwise fixtures only |
 | M10 Capture app (Expo) | TODO | |
 | M11 E2E test, README | TODO | |
-| M12 Photo measurement (P1) | TODO | |
+| M12 Photo measurement (P1) | DONE (synthetic) | `tests/test_measure.py` on rendered photos: ArUco homography, bore and OD fit, height correction, retake reasons. Real-bearing accuracy (VR-3) not measured yet |
 
 ## Requirement detail
 | ID | Status | Notes |
@@ -53,6 +53,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 - Web dev: `cd web && npm install && npm run dev` (proxies /api to 8765), or `npm run build` to serve from the server at http://localhost:8765
 
 ## Open items
+- VR-3: print `demo/measuring-card.png` at actual size (check the 100 mm bar), photograph 10 to 15 real bearings from about 30 cm, 3 shots each, and record mean/max ID and OD error. Quote only those numbers.
 - Replace `demo/demo-register.jpg` with a real register photo (written consent), then run it once online to record a fixture.
 - Hindi and Marathi strings: generated from `server/scripts/gen_i18n.py`; need native-speaker review.
 - 6208 width: igus 18 mm vs Bearingworks 15 mm. Using 18; verify against a manufacturer catalogue.
