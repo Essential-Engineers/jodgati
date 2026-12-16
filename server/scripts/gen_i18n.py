@@ -130,7 +130,7 @@ k("terms.ask", "Before we start: equivalent parts must be checked by your engine
 k("terms.ok", "Thanks. You are set up.", "धन्यवाद। आप तैयार हैं।", "धन्यवाद. तुम्ही तयार आहात.")
 k("help", "Type the part you need, e.g. \"6205 2RS C3 urgent\", \"35 52 7 TC\" or \"B42\". Or send a photo of the markings.\n/vernier measure a bearing\n/stock add your stock\n/mystores see your stock\n/status your requests\n/lang language", "जो पार्ट चाहिए वह लिखें, जैसे \"6205 2RS C3 urgent\", \"35 52 7 TC\" या \"B42\"। या मार्किंग की फ़ोटो भेजें।\n/vernier बेयरिंग नापें\n/stock अपना स्टॉक जोड़ें\n/mystores अपना स्टॉक देखें\n/status आपकी मांगें\n/lang भाषा", "हवा असलेला पार्ट लिहा, उदा. \"6205 2RS C3 urgent\", \"35 52 7 TC\" किंवा \"B42\". किंवा मार्किंगचा फोटो पाठवा.\n/vernier बेअरिंग मोजा\n/stock तुमचा स्टॉक जोडा\n/mystores तुमचा स्टॉक पहा\n/status तुमच्या मागण्या\n/lang भाषा")
 k("need.ask", "Which part do you need?", "कौन सा पार्ट चाहिए?", "कोणता पार्ट हवा?")
-k("need.confirm", "I read: {part}\n{notes}\nCorrect?", "मैंने पढ़ा: {part}\n{notes}\nसही है?", "मी वाचले: {part}\n{notes}\nबरोबर आहे?")
+k("need.confirm", "I read: {part}{notes}\nCorrect?", "मैंने पढ़ा: {part}{notes}\nसही है?", "मी वाचले: {part}{notes}\nबरोबर आहे?")
 k("need.ask_qty", "How many?", "कितने चाहिए?", "किती हवे?")
 k("need.ask_urgency", "How urgent?", "कितना ज़रूरी है?", "किती तातडीचे?")
 k("need.searching", "Searching nearby for {part} x{qty}...", "{part} x{qty} पास में ढूंढ रहे हैं...", "{part} x{qty} जवळ शोधत आहोत...")

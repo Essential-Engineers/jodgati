@@ -203,7 +203,8 @@ def _history(s: Session, rng: random.Random, members: dict, users: dict, now: dt
             req.first_yes_at, req.accepted_at, req.delivered_at = first_yes, first_yes + dt.timedelta(minutes=4), delivered
             req.closed_at = delivered + dt.timedelta(minutes=30)
             hours = (delivered - created).total_seconds() / 3600
-            req.hours_saved = max(0.0, 48 - hours) if urg == "line_down" else 0.0
+            req.baseline_days = rng.choice([0.5, 0.75, 1.0, 1.0, 1.5])  # conservative: line would restart sooner
+            req.hours_saved = max(0.0, req.baseline_days * 24 - hours) if urg == "line_down" else 0.0
             req.rs_saved = req.hours_saved * req_member.rs_per_hour
         s.add(req)
         s.flush()

@@ -153,7 +153,7 @@ def _identify_need(s: Session, user: User, text: str) -> None:
 def _confirm(s: Session, user: User, spec_id: str, notes: list[dict], ctx: dict) -> None:
     L = user.lang
     user.state = dict(ctx, **{"await": "confirm", "spec": spec_id})
-    note_txt = "\n".join("- " + reason_text(L, n) for n in notes if n["code"] != "belt_matched_set")
+    note_txt = "".join("\n- " + reason_text(L, n) for n in notes if n["code"] != "belt_matched_set")
     say(s, user, "need.confirm", buttons=[[btn(L, "b.yes", "cf:yes"), btn(L, "b.edit", "cf:edit")]],
         part=part_label(L, spec_id), notes=note_txt)
 

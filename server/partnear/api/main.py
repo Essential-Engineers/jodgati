@@ -1,4 +1,4 @@
-"""FastAPI server (SRS section 5.2). Run: uv run uvicorn partnear.api.main:app --port 8000"""
+"""FastAPI server (SRS section 5.2). Run: uv run uvicorn partnear.api.main:app --port 8765"""
 
 from __future__ import annotations
 
@@ -534,11 +534,16 @@ def create_request(body: RequestIn):
 
 
 @app.get("/api/requests")
-def list_requests(user_id: int | None = None, limit: int = 30):
+def list_requests(user_id: int | None = None, limit: int = 30, live: bool = False):
+    """live=true: only requests made through the app (seeded history has no event trail)."""
     with db() as s:
-        stmt = select(Request).order_by(Request.id.desc()).limit(limit)
+        stmt = select(Request)
         if user_id:
-            stmt = select(Request).where(Request.requester_user_id == user_id).order_by(Request.id.desc()).limit(limit)
+            stmt = stmt.where(Request.requester_user_id == user_id)
+        if live:
+            live_ids = select(Event.entity_id).where(Event.entity == "request", Event.type == "IDENTIFIED")
+            stmt = stmt.where(Request.id.in_(live_ids))
+        stmt = stmt.order_by(Request.id.desc()).limit(limit)
         return [_req_out(s, r) for r in s.scalars(stmt).all()]
 
 
@@ -549,7 +554,9 @@ def _req_out(s, r: Request, lang: str = "en") -> dict:
     m = s.get(Member, r.requester_member_id)
     return {"id": r.id, "spec_id": r.spec_id, "label": part_label(lang, r.spec_id), "qty": r.qty,
             "urgency": r.urgency, "status": r.status, "wave": r.wave, "asked": asked, "yes": yes,
-            "requester": m.name if m else None, "created_at": r.created_at.isoformat(),
+            "requester": m.name if m else None, "requester_member_id": r.requester_member_id,
+            "first_yes_at": r.first_yes_at.isoformat() if r.first_yes_at else None,
+            "delivered_at": r.delivered_at.isoformat() if r.delivered_at else None, "created_at": r.created_at.isoformat(),
             "rs_saved": r.rs_saved, "hours_saved": r.hours_saved}
 
 
@@ -566,7 +573,7 @@ def get_request(req_id: int, lang: str = "en"):
         out["broadcasts"] = []
         for b in s.scalars(select(Broadcast).where(Broadcast.request_id == r.id).order_by(Broadcast.id)).all():
             hm = s.get(Member, b.member_id)
-            out["broadcasts"].append({"id": b.id, "wave": b.wave, "tier": b.tier, "tier_label": tier_label(lang, b.tier),
+            out["broadcasts"].append({"id": b.id, "member_id": b.member_id, "wave": b.wave, "tier": b.tier, "tier_label": tier_label(lang, b.tier),
                                       "member": hm.name, "member_type": hm.type, "distance_km": b.distance_km,
                                       "score": round(b.score, 3), "reply": b.reply,
                                       "sent_at": b.sent_at.isoformat(),

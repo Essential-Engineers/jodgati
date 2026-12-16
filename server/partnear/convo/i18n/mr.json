@@ -76,7 +76,7 @@
  "need.ask": "कोणता पार्ट हवा?",
  "need.ask_qty": "किती हवे?",
  "need.ask_urgency": "किती तातडीचे?",
- "need.confirm": "मी वाचले: {part}\n{notes}\nबरोबर आहे?",
+ "need.confirm": "मी वाचले: {part}{notes}\nबरोबर आहे?",
  "need.edit": "ठीक आहे. पार्ट नंबर पुन्हा लिहा, किंवा मोजा.",
  "need.searching": "{part} x{qty} जवळ शोधत आहोत...",
  "offer.already": "ही ऑफर आता उघडी नाही.",

@@ -1,0 +1,46 @@
+import { useEffect, useState } from "react";
+import Demo from "./Demo";
+import Dashboard from "./Dashboard";
+import Stores from "./Stores";
+
+const PAGES = [
+  { id: "demo", label: "Live request" },
+  { id: "dashboard", label: "Cluster dashboard" },
+  { id: "stores", label: "My stores" },
+];
+
+function currentPage() {
+  const h = window.location.hash.replace("#", "");
+  return PAGES.some((p) => p.id === h) ? h : "demo";
+}
+
+export default function App() {
+  const [page, setPage] = useState(currentPage());
+  useEffect(() => {
+    const on = () => setPage(currentPage());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <a className="brand" href="#demo">
+          <span className="brand-mark" aria-hidden="true" />
+          PartNear
+        </a>
+        <nav>
+          {PAGES.map((p) => (
+            <a key={p.id} href={`#${p.id}`} className={page === p.id ? "active" : ""}>
+              {p.label}
+            </a>
+          ))}
+        </nav>
+      </header>
+      <main>
+        {page === "demo" && <Demo />}
+        {page === "dashboard" && <Dashboard />}
+        {page === "stores" && <Stores />}
+      </main>
+    </div>
+  );
+}

@@ -12,9 +12,9 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | M3 Intake: chat line, Excel/CSV mapper, merge, units, review queue | DONE | `tests/test_intake.py`, `test_stock_by_chat` |
 | M4 Matching, ranking, waves, requests, deals, hand-off | DONE | `tests/test_flow.py` (full journey, waves on clock, idempotency) |
 | M5 Conversation engine (en/hi/mr), vernier route | DONE | 165 string keys; Hindi/Marathi need native review (LO-4) |
-| M6 Web chat simulator + REST API | WIP | REST API done (`tests/test_api.py`); web UI next |
+| M6 Web chat simulator + REST API | DONE | 3-phone live demo with request radar, timeline and hand-off tracks; checked by headless screenshots |
 | M7 Telegram adapter | TODO | |
-| M8 Dashboard, My stores | TODO | |
+| M8 Dashboard, My stores | DONE (web) | dashboard (AN-1 to AN-6, member map), My stores with upload preview, review queue, confirm all |
 | M9 Vision (markings, register) + fixtures | TODO | |
 | M10 Capture app (Expo) | TODO | |
 | M11 E2E test, README | TODO | |
@@ -40,6 +40,13 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | ST-1 to ST-6 intake | DONE (server) | upload UI in M8 |
 | ON-1, ON-7 language pick, terms | DONE | |
 | AD-1, AD-3 seed, simulated clock | DONE | AD-2 reset = re-run seed |
+
+| AN-1 to AN-6 dashboard | DONE | AN-5 map is an offline SVG, no tiles |
+| ST-7, ST-9 My stores (web) | DONE | stale lines shown as "may have" |
+
+## How to run (dev)
+- Server: `cd server && uv run uvicorn partnear.api.main:app --port 8765` (port 8000 is taken on the build laptop)
+- Web dev: `cd web && npm install && npm run dev` (proxies /api to 8765), or `npm run build` to serve from the server at http://localhost:8765
 
 ## Open items
 - Hindi and Marathi strings: generated from `server/scripts/gen_i18n.py`; need native-speaker review.

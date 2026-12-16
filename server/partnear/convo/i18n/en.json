@@ -76,7 +76,7 @@
  "need.ask": "Which part do you need?",
  "need.ask_qty": "How many?",
  "need.ask_urgency": "How urgent?",
- "need.confirm": "I read: {part}\n{notes}\nCorrect?",
+ "need.confirm": "I read: {part}{notes}\nCorrect?",
  "need.edit": "OK. Type the part number again, or measure it.",
  "need.searching": "Searching nearby for {part} x{qty}...",
  "offer.already": "This offer is no longer open.",
