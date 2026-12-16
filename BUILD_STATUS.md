@@ -39,6 +39,8 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | DL-1 to DL-4, DL-6 reveal, sell/borrow, parallel hand-off, acceptance log | DONE | |
 | ST-1 to ST-6 intake | DONE (server) | upload UI in M8 |
 | ON-1, ON-7 language pick, terms | DONE | |
+| ON-2 join by chat (name, type, area) | DONE | new Telegram chats start here automatically |
+| ON-3 association vouch | DONE | dashboard 'Verify member'; trust 0.5 to 0.8 |
 | AD-1, AD-3 seed, simulated clock | DONE | AD-2 reset = re-run seed |
 
 | AN-1 to AN-6 dashboard | DONE | AN-5 map is an offline SVG, no tiles |

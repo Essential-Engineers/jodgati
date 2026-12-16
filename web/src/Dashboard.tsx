@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { get, simDate, simTime } from "./api";
+import { get, post, simDate, simTime } from "./api";
 import { code } from "./Radar";
 
 const FAMILY: Record<string, string> = {
@@ -134,6 +134,21 @@ export default function Dashboard() {
             ))}
           </ul>
           <ClusterMap members={members} />
+          {members.some((x) => !x.vouched && x.type !== "association") && (
+            <div className="vouch">
+              <h2>Waiting for the association to verify</h2>
+              <ul>
+                {members
+                  .filter((x) => !x.vouched && x.type !== "association")
+                  .map((x) => (
+                    <li key={x.id}>
+                      <span>{x.name}</span>
+                      <button onClick={() => post(`/api/members/${x.id}/vouch`).then(load)}>Verify member</button>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         <section className="feed">

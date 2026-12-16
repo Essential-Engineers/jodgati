@@ -169,3 +169,23 @@ def test_hindi_messages(env):
     u = p["requester"]  # seeded with lang=hi
     handle(s, u, {"text": "६२०५ बेयरिंग ४ नग"}); s.commit()
     assert "बेयरिंग" in last(s, u).text and "6205" in last(s, u).text
+
+
+def test_join_flow_creates_unvouched_member(env):
+    s, p = env
+    from partnear.core import clock as _c
+
+    u = User(member_id=None, name="New phone", lang="en", roles=[], channel="sim", created_at=_c.now())
+    s.add(u); s.commit()
+    handle(s, u, {"text": "/start"}); s.commit()
+    press(s, u, "lang:mr")
+    assert last(s, u).key == "join.welcome"
+    handle(s, u, {"text": "Gear unit G-4"}); s.commit()
+    press(s, u, "jt:factory")
+    press(s, u, "ja:0")
+    m = s.get(Member, u.member_id)
+    assert m.name.startswith("Gear unit G-4") and m.vouched_by is None and m.trust == 0.5
+    assert last(s, u).key == "terms.ask"
+    press(s, u, "terms:ok")
+    handle(s, u, {"text": "6205 2rs c3 x1 urgent"}); s.commit()
+    assert last(s, u).key == "need.confirm"

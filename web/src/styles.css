@@ -294,3 +294,6 @@ td.raw, .review .raw { color: var(--ink-soft); font-size: 0.82rem; }
 @media (prefers-reduced-motion: reduce) {
   .wave-pulse { animation: none; }
 }
+.vouch { margin-top: 1rem; border-top: 1px solid var(--rule); padding-top: 0.8rem; }
+.vouch ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.vouch li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.3rem 0; font-size: 0.88rem; }

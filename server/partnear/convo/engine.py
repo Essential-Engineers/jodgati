@@ -89,11 +89,25 @@ def _on_text(s: Session, user: User, text: str) -> None:
         say(s, user, "help")
         return
 
+    wait = st.get("await")
+    if wait == "join_name":
+        name = text.strip()[:80]
+        if len(name) < 3:
+            say(s, user, "join.ask_name")
+            return
+        user.state = {"await": "join_type", "name": name}
+        L = user.lang
+        say(s, user, "join.ask_type", buttons=[[btn(L, f"mt.{k}", f"jt:{k}")] for k in MEMBER_TYPES])
+        return
+    if user.member_id is None:
+        user.state = {"await": "join_name"}
+        say(s, user, "join.welcome")
+        return
+
     if user.terms_accepted_at is None:
         say(s, user, "terms.ask", buttons=[[btn(user.lang, "b.terms_ok", "terms:ok")]])
         return
 
-    wait = st.get("await")
     if wait == "price":
         price = _num(text)
         flow.set_price(s, st["deal_id"], user, price)
@@ -208,10 +222,22 @@ def _on_button(s: Session, user: User, data: str) -> None:
         if rest in LANGS:
             user.lang = rest
             log(s, "user", user.id, "LANG", lang=rest)
-            if user.terms_accepted_at is None:
+            if user.member_id is None:
+                user.state = {"await": "join_name"}
+                say(s, user, "join.welcome")
+            elif user.terms_accepted_at is None:
                 say(s, user, "terms.ask", buttons=[[btn(rest, "b.terms_ok", "terms:ok")]])
             else:
                 say(s, user, "lang.set")
+        return
+    if head == "jt":
+        if st.get("await") == "join_type" and rest in MEMBER_TYPES:
+            user.state = dict(st, **{"await": "join_area", "type": rest})
+            say(s, user, "join.ask_area", buttons=[[{"label": a, "data": f"ja:{i}"}] for i, a in enumerate(AREAS)])
+        return
+    if head == "ja":
+        if st.get("await") == "join_area" and rest.isdigit() and int(rest) < len(AREAS):
+            _join(s, user, st, AREAS[int(rest)])
         return
     if head == "terms":
         user.terms_accepted_at = clock.now()
@@ -302,6 +328,34 @@ def _on_button(s: Session, user: User, data: str) -> None:
             say(s, user, "stock.discarded")
         user.state = {}
         return
+
+
+# ------------------------------------------------------------------ joining (ON-2)
+
+MEMBER_TYPES = ("factory", "dealer", "repair")
+AREAS = ("Hingna MIDC", "Butibori MIDC", "Wanadongri", "MIHAN")
+
+
+def _join(s: Session, user: User, st: dict, area: str) -> None:
+    import random
+
+    from ..seed import AREAS as AREA_LATLON
+
+    lat, lon = AREA_LATLON.get(area, (21.10, 78.98))
+    rnd = random.Random(user.id)
+    cats = ["BEARING", "SEAL", "BELT", "CHAIN"] if st["type"] != "factory" else []
+    m = Member(name=f"{st['name']}, {area}", type=st["type"], area=area, lat=lat + rnd.uniform(-0.01, 0.01),
+               lon=lon + rnd.uniform(-0.01, 0.01), categories=cats, status="active", vouched_by=None, trust=0.5,
+               rs_per_hour=0, hours={"open": "09:00", "close": "18:00", "days": [0, 1, 2, 3, 4, 5]},
+               contact_name=user.name, phone=user.phone, created_at=clock.now())
+    s.add(m)
+    s.flush()
+    user.member_id = m.id
+    user.roles = ["requester", "holder", "approver"]
+    user.state = {}
+    log(s, "member", m.id, "JOINED", by=user.id, type=m.type, area=area)
+    say(s, user, "join.done", name=m.name)
+    say(s, user, "terms.ask", buttons=[[btn(user.lang, "b.terms_ok", "terms:ok")]])
 
 
 # ------------------------------------------------------------------ vernier (ID-8, ID-9)

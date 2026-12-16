@@ -98,10 +98,7 @@ async def _on_start(update, context) -> None:
                 log(s, "user", u.id, "LINKED_TELEGRAM")
                 handle(s, u, {"text": "/start"})
                 return
-            u = _user_for_chat(s, chat_id)
-            if u is None:
-                reply = "This phone is not linked yet. Send /start u<number> with the code from the PartNear admin."
-                return
+            u = _user_for_chat(s, chat_id) or _new_user(s, update, chat_id)
             handle(s, u, {"text": "/start"})
 
     await asyncio.to_thread(work)
@@ -120,7 +117,8 @@ async def _inbound(update, msg: dict) -> None:
         with _db() as s:
             u = _user_for_chat(s, chat_id)
             if u is None:
-                linked = False
+                u = _new_user(s, update, chat_id)
+                handle(s, u, {"text": "/start"})
                 return
             log(s, "user", u.id, "INBOUND", text=msg.get("text") or msg.get("caption"), data=msg.get("data"),
                 photo=os.path.basename(msg["photo"]) if msg.get("photo") else None)
@@ -128,7 +126,18 @@ async def _inbound(update, msg: dict) -> None:
 
     await asyncio.to_thread(work)
     if not linked:
-        await update.effective_chat.send_message("This phone is not linked yet. Send /start u<number>.")
+        await update.effective_chat.send_message("Send /start to begin.")
+
+
+def _new_user(s, update, chat_id: int) -> User:
+    """Unknown chat: create a user with no member; the engine starts the join flow (ON-2)."""
+    tg = update.effective_user
+    u = User(member_id=None, name=(tg.full_name if tg else None) or "New user", lang="en", roles=[],
+             channel="telegram", tg_chat_id=str(chat_id), created_at=clock.now())
+    s.add(u)
+    s.flush()
+    log(s, "user", u.id, "LINKED_TELEGRAM", new=True)
+    return u
 
 
 async def _on_text(update, context) -> None:

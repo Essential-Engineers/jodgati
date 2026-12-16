@@ -143,6 +143,16 @@ k("q.ask_width", "More than one standard size fits. Measure the width, or pick o
 k("q.which_part", "I found more than one part. Which one?", "एक से ज़्यादा पार्ट मिले। कौन सा?", "एकापेक्षा जास्त पार्ट मिळाले. कोणता?")
 k("q.no_standard_size", "These sizes do not match a standard bearing. Re-measure, or check the number.", "यह साइज़ किसी स्टैंडर्ड बेयरिंग से मेल नहीं खाता। फिर से नापें।", "हा साइज कोणत्याही स्टँडर्ड बेअरिंगशी जुळत नाही. पुन्हा मोजा.")
 
+# joining
+k("join.welcome", "Welcome to PartNear. What is your unit or shop called? (e.g. Gear unit G-4)", "PartNear में स्वागत है। आपकी यूनिट या दुकान का नाम क्या है? (जैसे Gear unit G-4)", "PartNear मध्ये स्वागत. तुमच्या युनिट किंवा दुकानाचे नाव काय? (उदा. Gear unit G-4)")
+k("join.ask_name", "Please type the name of your unit or shop.", "कृपया अपनी यूनिट या दुकान का नाम लिखें।", "कृपया तुमच्या युनिट किंवा दुकानाचे नाव लिहा.")
+k("join.ask_type", "What kind of member are you?", "आप किस तरह के सदस्य हैं?", "तुम्ही कोणत्या प्रकारचे सदस्य आहात?")
+k("join.ask_area", "Which area?", "कौन सा इलाका?", "कोणता भाग?")
+k("join.done", "Registered: {name}. The association will verify you; until then you can ask and reply as usual.", "रजिस्टर हुआ: {name}। एसोसिएशन आपकी पुष्टि करेगा; तब तक आप सामान्य रूप से पूछ और जवाब दे सकते हैं।", "नोंदणी झाली: {name}. असोसिएशन तुमची खात्री करेल; तोपर्यंत तुम्ही नेहमीप्रमाणे विचारू आणि उत्तर देऊ शकता.")
+k("mt.factory", "Factory", "फ़ैक्टरी", "कारखाना")
+k("mt.dealer", "Dealer", "डीलर", "डीलर")
+k("mt.repair", "Repair / machining shop", "रिपेयर / मशीनिंग दुकान", "दुरुस्ती / मशीनिंग दुकान")
+
 # vernier
 k("v.ask_id", "Inner diameter (bore) in mm?", "अंदर का व्यास (बोर) mm में?", "आतला व्यास (बोअर) mm मध्ये?")
 k("v.ask_od", "Outer diameter in mm?", "बाहर का व्यास mm में?", "बाहेरचा व्यास mm मध्ये?")

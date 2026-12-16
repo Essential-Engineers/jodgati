@@ -349,6 +349,19 @@ def members():
         return out
 
 
+@app.post("/api/members/{member_id}/vouch")
+def vouch(member_id: int):
+    """ON-3: association admin vouches a member: badge and starting trust 0.8."""
+    with db() as s:
+        m = s.get(Member, member_id)
+        if m is None:
+            raise HTTPException(404)
+        if not m.vouched_by:
+            m.vouched_by, m.trust = "Cluster association", max(m.trust, 0.8)
+            log(s, "member", m.id, "VOUCHED")
+        return {"id": m.id, "vouched": True, "trust": m.trust}
+
+
 @app.get("/api/stock")
 def list_stock(member_id: int, lang: str = "en", q: str = "", family: str = ""):
     with db() as s:
