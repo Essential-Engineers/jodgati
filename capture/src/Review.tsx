@@ -1,0 +1,131 @@
+// Server results for confirm or retake (CA-5, CA-7). Identification is confirmed in chat,
+// where the request is made (CA-10); register rows are saved here after review.
+import { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { C } from "./theme";
+import { Mode, postJSON, Settings, t } from "./lib";
+
+export default function Review({
+  mode,
+  result,
+  settings,
+  onRetake,
+  onHome,
+}: {
+  mode: Mode;
+  result: any;
+  settings: Settings;
+  onRetake: () => void;
+  onHome: () => void;
+}) {
+  const L = settings.lang;
+  const [note, setNote] = useState<string | null>(null);
+
+  async function toChat(text: string) {
+    await postJSON(settings, `/api/sim/${settings.userId}/send`, { text });
+    setNote(t(L, "sent_to_chat"));
+  }
+
+  async function saveRows() {
+    const r = await postJSON(settings, `/api/stock/import/${result.id}/commit`);
+    setNote(`${r.saved} OK, ${r.review} ${t(L, "needs_review")}`);
+  }
+
+  let body: any = null;
+  if (mode === "measure") {
+    if (!result.ok) {
+      body = <Text style={styles.alarm}>{t(L, `r_${result.retake}`)}{result.missing ? `: ${result.missing.join(", ")}` : ""}</Text>;
+    } else {
+      body = (
+        <>
+          <Text style={styles.big}>
+            {t(L, "measured")}: {result.id_mm} x {result.od_mm} mm
+          </Text>
+          <Text style={styles.label}>{t(L, "nearest")}</Text>
+          {(result.candidates ?? []).map((c: any) => (
+            <View key={c.spec_id} style={styles.card}>
+              <Text style={styles.part}>{c.label}</Text>
+              <Text style={styles.soft}>± {c.error_mm} mm</Text>
+            </View>
+          ))}
+          <Text style={styles.soft}>{t(L, "width_note")}</Text>
+          {result.candidates?.length > 0 && (
+            <Pressable style={styles.btn} onPress={() => toChat(`bearing id ${result.id_mm} od ${result.od_mm}`)}>
+              <Text style={styles.btnText}>{t(L, "ask_nearby")}</Text>
+            </Pressable>
+          )}
+        </>
+      );
+    }
+  } else if (mode === "markings") {
+    const c = result.result?.candidates?.[0];
+    body = !c ? (
+      <Text style={styles.alarm}>{t(L, "unreadable")}</Text>
+    ) : (
+      <>
+        <Text style={styles.label}>{t(L, "read_as")}: "{result.text}"</Text>
+        <View style={styles.card}>
+          <Text style={styles.part}>{c.label}</Text>
+          {c.notes_text.map((n: string) => (
+            <Text key={n} style={styles.soft}>
+              {n}
+            </Text>
+          ))}
+        </View>
+        <Pressable style={styles.btn} onPress={() => toChat(result.text)}>
+          <Text style={styles.btnText}>{t(L, "ask_nearby")}</Text>
+        </Pressable>
+      </>
+    );
+  } else {
+    body = !result.rows ? (
+      <Text style={styles.alarm}>{t(L, "unreadable")}</Text>
+    ) : (
+      <>
+        {result.rows.map((r: any, i: number) => (
+          <View key={i} style={[styles.card, r.status !== "ok" && styles.cardReview]}>
+            <Text style={styles.part}>{r.status === "ok" ? `${r.display}  x${r.qty}` : r.raw}</Text>
+            <Text style={styles.soft}>{r.status === "ok" ? (r.raws ?? [r.raw]).join(" / ") : t(L, "needs_review")}</Text>
+          </View>
+        ))}
+        <Pressable style={styles.btn} onPress={saveRows}>
+          <Text style={styles.btnText}>
+            {t(L, "save_lines")} ({result.n_ok})
+          </Text>
+        </Pressable>
+      </>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.wrap} contentContainerStyle={{ padding: 16, paddingTop: 48, gap: 10 }}>
+      {body}
+      {note && <Text style={styles.note}>{note}</Text>}
+      <View style={styles.row}>
+        <Pressable style={styles.quiet} onPress={onRetake}>
+          <Text style={styles.quietText}>{t(L, "retake")}</Text>
+        </Pressable>
+        <Pressable style={styles.quiet} onPress={onHome}>
+          <Text style={styles.quietText}>{t(L, "back")}</Text>
+        </Pressable>
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flex: 1, backgroundColor: C.steel },
+  big: { fontSize: 22, fontWeight: "600", color: C.ink },
+  label: { color: C.inkSoft, fontSize: 15 },
+  card: { backgroundColor: C.panel, padding: 12, borderRadius: 8, borderLeftWidth: 4, borderLeftColor: C.yes },
+  cardReview: { borderLeftColor: C.amber, backgroundColor: C.amberSoft },
+  part: { fontSize: 17, color: C.ink, fontWeight: "500" },
+  soft: { color: C.inkSoft, fontSize: 14, marginTop: 2 },
+  alarm: { color: "#fff", backgroundColor: C.alarm, padding: 12, borderRadius: 8, fontSize: 16 },
+  note: { backgroundColor: C.enamelSoft, padding: 10, borderRadius: 6, color: C.ink },
+  btn: { backgroundColor: C.enamel, padding: 14, borderRadius: 8, alignItems: "center" },
+  btnText: { color: "#fff", fontSize: 16, fontWeight: "500" },
+  row: { flexDirection: "row", gap: 10, marginTop: 6 },
+  quiet: { flex: 1, borderWidth: 1, borderColor: C.rule, padding: 12, borderRadius: 8, alignItems: "center" },
+  quietText: { color: C.inkSoft, fontSize: 15 },
+});

@@ -16,8 +16,8 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | M7 Telegram adapter | WIP | written on python-telegram-bot 22.8 long polling; imports verified; needs a BotFather token for a live test. Link a phone with `/start u<user_id>` |
 | M8 Dashboard, My stores | DONE (web) | dashboard (AN-1 to AN-6, member map), My stores with upload preview, review queue, confirm all |
 | M9 Vision (markings, register) + fixtures | DONE | `tests/test_vision.py`; Claude `claude-opus-5-5` with server-side refusal fallback, effort low, JSON schema output; live calls need ANTHROPIC_API_KEY, otherwise fixtures only |
-| M10 Capture app (Expo) | TODO | |
-| M11 E2E test, README | TODO | |
+| M10 Capture app (Expo SDK 58) | DONE (not yet on a device) | typecheck clean, Android bundle exports, expo-doctor 20/20. Modes, level bubble, level-gated shutter, auto-capture, offline outbox, review, My stores, en/hi/mr |
+| M11 E2E test, README | WIP | README with run steps and demo script done; offline run and device test pending |
 | M12 Photo measurement (P1) | DONE (synthetic) | `tests/test_measure.py` on rendered photos: ArUco homography, bore and OD fit, height correction, retake reasons. Real-bearing accuracy (VR-3) not measured yet |
 
 ## Requirement detail
@@ -48,11 +48,16 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | ST-2 register photo to rows, review queue | DONE | |
 | AD-4 fixture mode | DONE | live responses are recorded to `vision/fixtures/`; demo photos in `demo/` are synthetic |
 
+| CA-1 to CA-4, CA-6 to CA-8, CA-10 | DONE (code) | VR-6 device test pending |
+| CA-9 APK | TODO | `npx eas-cli@latest build -p android --profile preview` needs an Expo account; no local Android SDK on this laptop |
+
 ## How to run (dev)
 - Server: `cd server && uv run uvicorn partnear.api.main:app --port 8765` (port 8000 is taken on the build laptop)
 - Web dev: `cd web && npm install && npm run dev` (proxies /api to 8765), or `npm run build` to serve from the server at http://localhost:8765
 
 ## Open items
+- Run the Capture app in Expo Go on a real Android phone (same Wi-Fi, server started with `--host 0.0.0.0`).
+- APK: an http server address needs cleartext traffic allowed in a release build (expo-build-properties); Expo Go is fine as is.
 - VR-3: print `demo/measuring-card.png` at actual size (check the 100 mm bar), photograph 10 to 15 real bearings from about 30 cm, 3 shots each, and record mean/max ID and OD error. Quote only those numbers.
 - Replace `demo/demo-register.jpg` with a real register photo (written consent), then run it once online to record a fixture.
 - Hindi and Marathi strings: generated from `server/scripts/gen_i18n.py`; need native-speaker review.

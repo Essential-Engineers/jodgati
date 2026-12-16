@@ -1,0 +1,180 @@
+// Guided capture (CA-1 to CA-4). The rules are enforced here, before the photo exists:
+// measure and register need the phone level; measure auto-captures after 1 s level and still.
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { Accelerometer } from "expo-sensors";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { C } from "./theme";
+import { enqueue, Mode, remove, Settings, t, upload } from "./lib";
+
+const LEVEL_DEG = 6; // shutter allowed below this tilt
+const AUTO_DEG = 4; // auto-capture below this tilt, held for AUTO_MS
+const AUTO_MS = 1000;
+
+export default function CaptureScreen({
+  mode,
+  settings,
+  onDone,
+  onBack,
+}: {
+  mode: Mode;
+  settings: Settings;
+  onDone: (result: any, mode: Mode) => void;
+  onBack: () => void;
+}) {
+  const L = settings.lang;
+  const [perm, requestPerm] = useCameraPermissions();
+  const cam = useRef<CameraView>(null);
+  const [ready, setReady] = useState(false);
+  const [tilt, setTilt] = useState(90);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const levelSince = useRef<number | null>(null);
+  const needsLevel = mode !== "markings";
+
+  useEffect(() => {
+    if (!perm) requestPerm();
+  }, [perm]);
+
+  useEffect(() => {
+    Accelerometer.setUpdateInterval(100);
+    const sub = Accelerometer.addListener(({ x, y, z }) => {
+      const deg = (Math.atan2(Math.sqrt(x * x + y * y), Math.abs(z)) * 180) / Math.PI;
+      setTilt(deg);
+    });
+    return () => sub.remove();
+  }, []);
+
+  // auto-capture in Measure mode (CA-3)
+  useEffect(() => {
+    if (mode !== "measure" || busy || !ready) return;
+    if (tilt < AUTO_DEG) {
+      if (levelSince.current === null) levelSince.current = Date.now();
+      else if (Date.now() - levelSince.current > AUTO_MS) {
+        levelSince.current = null;
+        shoot();
+      }
+    } else levelSince.current = null;
+  }, [tilt, busy, ready]);
+
+  async function shoot() {
+    if (!cam.current || busy) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      // full-resolution still, never a preview frame (CA-4)
+      const pic = await cam.current.takePictureAsync({ quality: 0.92, exif: false });
+      const item = await enqueue(mode, pic.uri, { tilt: Math.round(tilt), width: pic.width, height: pic.height });
+      try {
+        const result = await upload(settings, item);
+        await remove(item.id);
+        onDone(result, mode);
+      } catch {
+        setMsg(t(L, "saved_offline"));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!perm?.granted) {
+    return (
+      <View style={styles.center}>
+        <Pressable style={styles.btn} onPress={requestPerm}>
+          <Text style={styles.btnText}>Allow camera</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const level = tilt < LEVEL_DEG;
+  const canShoot = ready && !busy && (!needsLevel || level);
+  const hint = t(L, `hint_${mode}`);
+
+  return (
+    <View style={styles.full}>
+      <CameraView ref={cam} style={styles.full} facing="back" onCameraReady={() => setReady(true)} animateShutter />
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {mode === "measure" && <View style={styles.cardGuide}>{CORNERS.map((c) => <View key={c} style={[styles.corner, cornerPos[c]]} />)}</View>}
+        {mode === "markings" && <View style={styles.circleGuide} />}
+        {mode === "register" && <View style={styles.pageGuide} />}
+      </View>
+      <View style={styles.top}>
+        <Pressable onPress={onBack} style={styles.back}>
+          <Text style={styles.backText}>{t(L, "back")}</Text>
+        </Pressable>
+        <Text style={styles.hint}>{hint}</Text>
+      </View>
+      {needsLevel && (
+        <View style={styles.levelWrap} pointerEvents="none">
+          <View style={[styles.levelRing, level && styles.levelRingOk]}>
+            <View
+              style={[
+                styles.bubble,
+                level && styles.bubbleOk,
+                { transform: [{ translateX: Math.max(-28, Math.min(28, tilt * 2)) }] },
+              ]}
+            />
+          </View>
+          <Text style={[styles.levelText, level && { color: C.yes }]}>
+            {level ? t(L, "level_ok") : t(L, "level")} ({Math.round(tilt)}°)
+          </Text>
+        </View>
+      )}
+      <View style={styles.bottom}>
+        {msg && <Text style={styles.msg}>{msg}</Text>}
+        {busy ? (
+          <View style={styles.row}>
+            <ActivityIndicator color="#fff" />
+            <Text style={styles.busy}>{t(L, "uploading")}</Text>
+          </View>
+        ) : (
+          <Pressable
+            style={[styles.shutter, !canShoot && styles.shutterOff]}
+            disabled={!canShoot}
+            onPress={shoot}
+            accessibilityLabel={t(L, "shoot")}
+          >
+            <View style={styles.shutterInner} />
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const CORNERS = ["tl", "tr", "br", "bl"] as const;
+const cornerPos: Record<string, any> = {
+  tl: { top: -2, left: -2 },
+  tr: { top: -2, right: -2 },
+  br: { bottom: -2, right: -2 },
+  bl: { bottom: -2, left: -2 },
+};
+
+const styles = StyleSheet.create({
+  full: { flex: 1, backgroundColor: "#000" },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.steel },
+  cardGuide: { position: "absolute", left: "8%", right: "8%", top: "22%", aspectRatio: 1, borderWidth: 1, borderColor: "#ffffff88" },
+  corner: { position: "absolute", width: 36, height: 36, borderWidth: 4, borderColor: C.amber },
+  circleGuide: { position: "absolute", alignSelf: "center", top: "28%", width: "70%", aspectRatio: 1, borderRadius: 999, borderWidth: 3, borderColor: C.amber },
+  pageGuide: { position: "absolute", left: "7%", right: "7%", top: "14%", bottom: "20%", borderWidth: 3, borderColor: C.amber, borderRadius: 6 },
+  top: { position: "absolute", top: 40, left: 16, right: 16 },
+  back: { alignSelf: "flex-start", backgroundColor: "#0008", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
+  backText: { color: "#fff", fontSize: 15 },
+  hint: { marginTop: 10, color: "#fff", fontSize: 16, backgroundColor: "#0009", padding: 10, borderRadius: 6 },
+  levelWrap: { position: "absolute", bottom: 150, alignSelf: "center", alignItems: "center" },
+  levelRing: { width: 80, height: 28, borderRadius: 14, borderWidth: 2, borderColor: "#fff", justifyContent: "center", alignItems: "center", backgroundColor: "#0006" },
+  levelRingOk: { borderColor: C.yes },
+  bubble: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.amber },
+  bubbleOk: { backgroundColor: C.yes },
+  levelText: { color: "#fff", marginTop: 6, fontSize: 14, backgroundColor: "#0008", paddingHorizontal: 8, borderRadius: 4 },
+  bottom: { position: "absolute", bottom: 40, left: 0, right: 0, alignItems: "center" },
+  msg: { color: "#fff", backgroundColor: C.alarm, padding: 8, borderRadius: 6, marginBottom: 12, marginHorizontal: 16 },
+  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  busy: { color: "#fff", fontSize: 16 },
+  shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
+  shutterOff: { opacity: 0.35 },
+  shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: "#fff" },
+  btn: { backgroundColor: C.enamel, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 8 },
+  btnText: { color: "#fff", fontSize: 16 },
+});
