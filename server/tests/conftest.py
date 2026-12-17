@@ -6,7 +6,6 @@ import pytest
 os.environ["JODGATI_DATA"] = tempfile.mkdtemp(prefix="jodgati-test-")
 os.environ["DATABASE_URL"] = "sqlite:///" + os.environ["JODGATI_DATA"] + "/tests.db"
 os.environ["JODGATI_TEST_DATABASE"] = os.environ["DATABASE_URL"]
-os.environ["GOOGLE_MAPS_API_KEY"] = ""
 os.environ["APP_ORIGIN"] = ""
 os.environ.setdefault("JODGATI_FIXTURES_ONLY", "1")
 

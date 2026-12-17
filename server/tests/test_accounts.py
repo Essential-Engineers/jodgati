@@ -1,12 +1,10 @@
 """Public application tests with real sessions and isolated storage."""
 import datetime as dt
 
-import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from jodgati.api import network
 from jodgati.api.main import app
 from jodgati.core.areas import AREAS
 from jodgati.core.models import Account, LoginSession, SessionLocal, init_db
@@ -44,7 +42,7 @@ def test_private_by_default_and_validation(client, monkeypatch):
     monkeypatch.setenv("LOCAL_PRESENTER", "1")
     assert client.get("/api/health").json() == {"ok": True}
     assert "Hingna MIDC" in client.get("/api/auth/areas").json()
-    for path in ("auth/me", "admin/clock", "network", "network/map", "stock", "requests"):
+    for path in ("auth/me", "admin/clock", "network", "stock", "requests"):
         assert client.get("/api/" + path).status_code == 401
     for body in [dict(password="short"), dict(roles=["admin"]), dict(area="Invalid"),
                  dict(name="    "), dict(email="a@.com"), dict(business_type="association")]:
@@ -160,29 +158,17 @@ def test_account_isolation_and_reservation(client):
     assert not seller.post("/api/account/pickup", json=dict(PICKUP, pickup="New gate")).json()["approved"]
 
 
-def test_private_google_map_and_fallback(client, monkeypatch):
+def test_network_map_is_static_and_shows_area_centres_only(client):
     actor = register(client)["actor"]
-    assert client.get("/api/network/map").status_code == 503
-    monkeypatch.setenv("GOOGLE_MAPS_API_KEY", "unit-test-secret")
-    png = b"\x89PNG\r\n\x1a\nexample"
-
-    def fake_get(self, url, params):
-        assert url == "https://maps.googleapis.com/maps/api/staticmap"
-        assert dict(params)["key"] == "unit-test-secret"
-        assert actor["email"] not in str(params)
-        lat, lon = AREAS["Hingna MIDC"]
-        assert ("markers", f"color:blue|{lat},{lon}") in params
-        return httpx.Response(200, content=png, headers={"content-type": "image/png"})
-
-    class MapsClient(httpx.Client):
-        get = fake_get
-
-    monkeypatch.setattr(network.httpx, "Client", MapsClient)
-    result = client.get("/api/network/map")
-    assert result.content == png and "no-store" in result.headers["cache-control"]
-    monkeypatch.setattr(network, "fetch_map", lambda p: httpx.Response(403, text="unit-test-secret"))
-    result = client.get("/api/network/map")
-    assert result.status_code == 503 and "unit-test-secret" not in result.text
+    data = client.get("/api/network").json()
+    assert data["home"] == "Hingna MIDC" and data["map"]["src"] == "/nagpur-map.png"
+    assert "OpenStreetMap" in data["map"]["credit"] and actor["email"] not in str(data)
+    by = {a["area"]: a for a in data["areas"]}
+    assert (by["Hingna MIDC"]["lat"], by["Hingna MIDC"]["lon"]) == AREAS["Hingna MIDC"]
+    assert all(0 < a["x"] < 100 and 0 < a["y"] < 100 for a in data["areas"])
+    assert by["Hingna MIDC"]["y"] < by["Butibori MIDC"]["y"]  # Butibori is south of Hingna
+    assert by["Hingna MIDC"]["x"] < by["MIHAN"]["x"]  # MIHAN is east, by the airport
+    assert client.get("/api/network/map").status_code == 403  # no map proxy any more
 
 
 def test_sessions_and_empty_inventory_survive_restart(client):

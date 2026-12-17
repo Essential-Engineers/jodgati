@@ -38,7 +38,7 @@ def authorize(request):
     if DEMO or (request.method, path) in PUBLIC:
         return None
     actor = accounts.who(request)
-    allowed = [r"/api/auth/(me|password)", r"/api/account/pickup", r"/api/network(/map)?",
+    allowed = [r"/api/auth/(me|password)", r"/api/account/pickup", r"/api/network",
                r"/api/time", r"/api/identify/(text|vernier)"]
     if "requester" in actor["roles"]:
         allowed += [r"/api/requests(/\d+(/(offers|confirm|cancel|accept))?)?",

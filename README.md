@@ -35,16 +35,16 @@ To present live instead, run `JODGATI_DATA=server/data/rehearsal server/.venv/bi
 ## Data sources
 
 - **Cluster mix:** the share of sectors in each industrial area comes from the public [MPCB hazardous-waste inventory for Nagpur](https://www.mpcb.gov.in/sites/default/files/inventory-2021/Nagpur.pdf) (257 entries; 83 in Hingna, 43 in Butibori). `server/scripts/mpcb_cluster.py` reduces it to area, sector, scale and category counts in `server/jodgati/data/nagpur_cluster_mix.csv`. Unit names and contact details are never stored. It covers only units that report hazardous waste, so it is a subset of the cluster.
-- **Area centres:** Hingna and Butibori use the MIDC estate outlines in OpenStreetMap (data (c) OpenStreetMap contributors, ODbL).
+- **Area centres and base map:** Hingna and Butibori use the MIDC estate outlines in OpenStreetMap; the network map is stitched from standard OpenStreetMap tiles (data (c) OpenStreetMap contributors, ODbL).
 - **Bearing sizes:** ISO 15 dimensions cross-checked against two catalogues, listed in `server/jodgati/ident/tables/SOURCES.md`.
 - **Rehearsal businesses and stock are synthetic.** Names are type and area labels, emails use `example.org`, and phone numbers start `+91 0`, which no Indian mobile number does. Real stock goes in only from businesses that register themselves.
 
 ## Maps and deployment
 
-- Set `GOOGLE_MAPS_API_KEY` in `server/.env` or the service environment. Keep this file private. Enable [Maps Static API](https://developers.google.com/maps/documentation/maps-static/start) and billing, restrict the key to this API and the server's outbound IP, and configure quotas. Restart after changes. The signed-in network map uses area centres only. If unavailable, area counts and Google Maps links still work. Opening a pickup link sends the chosen address to Google.
+- The network map needs no key or map service. It is a static OpenStreetMap picture (`web/public/nagpur-map.png`, credited on screen) built once with `cd server && uv run --with pillow python scripts/osm_basemap.py`; markers are drawn in the browser at the public area centres. Rebuild it only if `server/jodgati/core/areas.py` changes. Area links open OpenStreetMap; the pickup link after a reservation opens Google Maps and sends that address to Google.
 - Run one application worker. For Docker use `docker compose up --build` with current Docker Compose. It binds to loopback and uses its own persistent `accounts` volume. Run reviewer commands with `docker compose exec jodgati .venv/bin/python -m jodgati.manage grant-reviewer EMAIL`.
 - Before internet exposure put the service behind a trusted HTTPS reverse proxy. Set `APP_ORIGIN=https://your-domain` and preserve the original Host header. Cap request size at 6 MB, apply per-client rate limits at the edge, and configure monitoring and backups. The default launcher ignores forwarded headers, so proxied clients share the application's IP limits. Keep the backend private. Back up the database consistently and preserve `pickup.key` or set a stable secret of at least 32 random bytes via `SECRET_KEY`. Rehearse restoring both before launch.
-- Sessions last 12 hours. The current scope is one operator per business account, manual supplier verification and browser-based notifications. Confirm mail ownership, onboarding policy, live Maps billing, backup recovery and browser workflows before opening registration publicly. Photo replay, simulated time and Telegram are excluded from the accounts workflow.
+- Sessions last 12 hours. The current scope is one operator per business account, manual supplier verification and browser-based notifications. Confirm mail ownership, onboarding policy, backup recovery and browser workflows before opening registration publicly. Photo replay, simulated time and Telegram are excluded from the accounts workflow.
 
 ## Development checks
 

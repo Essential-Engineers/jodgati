@@ -39,7 +39,14 @@
 .stock-entry label:first-child { flex:1 1 240px; }
 .stock-entry button { height:45px; }
 .stock-entry label:nth-child(2) { width:130px; }
-.map-image { display:block; width:100%; height:auto; margin:16px 0; }
+.area-map { position:relative; margin:16px 0; border:1px solid var(--rule); border-radius:6px; overflow:hidden; }
+.area-map img { display:block; width:100%; height:auto; }
+.area-map .marker { position:absolute; display:flex; align-items:center; gap:6px; transform:translate(-8px,-50%); pointer-events:none; }
+.area-map .marker i { width:16px; height:16px; flex:none; border-radius:50%; background:#2c8a57; border:3px solid #fff; box-shadow:0 1px 3px #0a123166; }
+.area-map .marker.home i { background:#084fff; }
+.area-map .marker b { font-size:13px; padding:2px 7px; border-radius:4px; background:#ffffffe6; color:#0a1231; white-space:nowrap; box-shadow:0 1px 2px #0a123133; }
+.area-map figcaption { position:absolute; right:0; bottom:0; padding:2px 6px; font-size:11px; background:#ffffffd9; }
+.area-map figcaption a { color:#33496b; }
 .area-list { list-style:none; margin:14px 0; padding:0; display:grid; grid-template-columns:repeat(2,1fr); gap:10px 25px; }
 .area-list li { display:flex; justify-content:space-between; align-items:center; border-top:1px solid #dae3ef; padding-top:8px; gap:6px; }
 .area-list b { font-variant-numeric:tabular-nums; }
