@@ -5,6 +5,7 @@ For the current accounts service and its limitations, see [README.md](README.md)
 17 Dec: `manage.py seed-rehearsal` (synthetic approved businesses through the real accounts path, cluster mix from MPCB data) and `record-demo.sh` (automatic captioned side-by-side recording). OSM centres for Hingna and Butibori.
 17 Dec: three-phone demo back behind `JODGATI_DEMO=1` (`./run-demo.sh`): no logins, localhost only, separate `jodgati-sim.db`. Seed phone numbers changed to undialable `+91 00000 ...`.
 17 Dec: network map moved from Google Static Maps to a static OpenStreetMap picture with browser-drawn markers (`scripts/osm_basemap.py`). No key, no runtime map calls.
+17 Dec: dashboard redesigned (square sheet, muted palette validated for colour blindness): weekly outcomes chart with hover and table view, fill rate by family, greyscale OSM map of members per area, area table, unmet demand, empty states and plurals.
 
 Updated with every commit. IDs refer to the SRS (kept outside this repo). Plan: `BUILD_PLAN.md`.
 

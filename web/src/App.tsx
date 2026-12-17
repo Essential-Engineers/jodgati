@@ -93,7 +93,7 @@ export default function App() {
       {active === "inbox" && <><SupplierStatus actor={actor} /><Inbox user={actor.user_id} /></>}
       {active === "stores" && <><SupplierStatus actor={actor} /><Stores actor={actor} /></>}
       {active === "account" && <Account actor={actor} update={signedIn} />}
-      {active === "review" && <><Approvals /><Dashboard /></>}
+      {active === "review" && <div className="review-page"><Approvals /><Dashboard /></div>}
     </main>
   </div>;
 }

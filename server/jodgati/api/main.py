@@ -934,6 +934,9 @@ def dashboard_metrics():
         fresh = sum(1 for ln in lines if (now - ln.last_confirmed_at).days <= 30)
         types = dict(s.execute(select(Member.type, func.count(Member.id)).group_by(Member.type)).all())
         return {
+            "median_to_part_min": _median([h * 60 for h in to_part]),
+            "weekly": _weekly(reqs, now), "areas": _areas(s, reqs),
+            "map": {"src": "/nagpur-map.png", **{k: network.MAP[k] for k in ("width", "height", "credit")}},
             "acceptance_rate": sum(r.accepted_at is not None for r in reqs) / len(reqs) if reqs else None,
             "delivery_rate": len(filled) / len(reqs) if reqs else None,
             "requests": len(reqs), "open": sum(r.status not in flow.TERMINAL for r in reqs),
@@ -946,6 +949,38 @@ def dashboard_metrics():
             "members_by_type": types, "by_family": sorted(by_family.values(), key=lambda d: -d["requests"]),
             "clock": clock.state(),
         }
+
+
+def _weekly(reqs, now, weeks: int = 8) -> list[dict]:
+    """Requests per week (Monday start, IST cluster clock), oldest first."""
+    import datetime as dt
+
+    start = (now - dt.timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    rows = [{"week": (start - dt.timedelta(weeks=weeks - 1 - i)).date().isoformat(),
+             "filled": 0, "unfilled": 0, "open": 0} for i in range(weeks)]
+    first = start - dt.timedelta(weeks=weeks - 1)
+    for r in reqs:
+        if r.created_at < first:
+            continue
+        row = rows[min(weeks - 1, (r.created_at - first).days // 7)]
+        key = ("filled" if r.status in ("CLOSED", "DELIVERED") else
+               "open" if r.status not in flow.TERMINAL else "unfilled")
+        row[key] += 1
+    return rows
+
+
+def _areas(s, reqs) -> list[dict]:
+    """Members, approved suppliers and requests per industrial area (area level only)."""
+    members = s.execute(select(Member.id, Member.area, Member.vouched_by, Member.status)).all()
+    area_of = {m.id: m.area for m in members}
+    out = []
+    for area in network.AREAS:
+        x, y = network.map_position(*network.AREAS[area])
+        here = [m for m in members if m.area == area]
+        out.append({"area": area, "x": x, "y": y, "members": len(here),
+                    "suppliers": sum(m.vouched_by is not None and m.status == "active" for m in here),
+                    "requests": sum(area_of.get(r.requester_member_id) == area for r in reqs)})
+    return out
 
 
 @app.get("/api/dashboard/unmet")

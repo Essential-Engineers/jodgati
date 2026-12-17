@@ -120,7 +120,7 @@ main.wrap { padding:0 0 36px; }
 [role=alert] { padding:10px; color:#a0281a; background:#fff1ea; border-radius:6px; }
 .roadmap li { padding:12px 0; }
 .roadmap b { display:block; }
-.stores section,.dash-grid section { overflow:auto; border:1px solid var(--rule); }
+.stores section { overflow:auto; border:1px solid var(--rule); }
 .stores-head label { max-width:100%; }
 .stores .chips { flex-wrap:wrap; }
 .stores-head .filebtn { justify-content:center; color:var(--enamel); }

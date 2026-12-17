@@ -24,6 +24,14 @@ def test_api_smoke(legacy_client_access):
         assert c.get(f"/api/requests/{reqs[0]['id']}").json()["wave"] == 2
         m = c.get("/api/dashboard/metrics").json()
         assert m["requests"] >= 20 and m["rs_saved"] > 0
+        # Dashboard series: 8 weeks oldest first, summing to the requests that fall in that window,
+        # and area-level counts only (no business names or positions).
+        assert len(m["weekly"]) == 8 and m["weekly"] == sorted(m["weekly"], key=lambda w: w["week"])
+        assert 0 < sum(w["filled"] + w["unfilled"] + w["open"] for w in m["weekly"]) <= m["requests"]
+        assert {a["area"] for a in m["areas"]} >= {"Hingna MIDC", "Butibori MIDC"}
+        assert all(set(a) == {"area", "x", "y", "members", "suppliers", "requests"} for a in m["areas"])
+        assert sum(a["members"] for a in m["areas"]) == sum(m["members_by_type"].values())
+        assert m["median_to_part_min"] and m["map"]["src"] == "/nagpur-map.png"
         assert len(c.get("/api/dashboard/unmet").json()) == 5
         files = {"file": ("s.csv", b"Item,Qty\n6204 ZZ,5\nfoo,1\n", "text/csv")}
         imp = c.post("/api/stock/import", data={"member_id": "1"}, files=files).json()
