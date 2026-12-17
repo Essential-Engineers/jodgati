@@ -1,4 +1,4 @@
-"""PartNear server package. Loads server/.env (never committed) for secrets such as
+"""Yantrasetu server package. Loads server/.env (never committed) for secrets such as
 ANTHROPIC_API_KEY and TELEGRAM_BOT_TOKEN; real environment variables win."""
 
 from pathlib import Path

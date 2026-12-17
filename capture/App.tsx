@@ -1,4 +1,4 @@
-// PartNear Capture: rule-enforced photos and stock work. Chat stays in the messaging app.
+// Yantrasetu Capture: rule-enforced photos and stock work. Chat stays in the messaging app.
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -79,7 +79,7 @@ export default function App() {
     <ScrollView style={styles.wrap} contentContainerStyle={styles.home}>
       <StatusBar style="dark" />
       <Pressable onPress={() => setScreen({ name: "setup" })}>
-        <Text style={styles.brand}>PartNear</Text>
+        <Text style={styles.brand}>Yantrasetu</Text>
         <Text style={styles.soft}>{settings.name}</Text>
       </Pressable>
       {(["measure", "markings", "register"] as Mode[]).map((m) => (

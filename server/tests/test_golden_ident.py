@@ -2,9 +2,9 @@
 
 import pytest
 
-from partnear.ident.engine import alias_key, identify
-from partnear.ident.parsers import display, snap_bearing
-from partnear.ident.spec import Spec, Tier, compare
+from yantrasetu.ident.engine import alias_key, identify
+from yantrasetu.ident.parsers import display, snap_bearing
+from yantrasetu.ident.spec import Spec, Tier, compare
 
 B6205 = "BRG-DGBB:25x52x15"
 

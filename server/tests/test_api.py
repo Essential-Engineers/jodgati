@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from partnear.api.main import app
+from yantrasetu.api.main import app
 
 
 def test_api_smoke():

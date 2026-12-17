@@ -1,4 +1,4 @@
-"""Photo measurement on the PartNear ArUco card (SRS ID-11, CA-5).
+"""Photo measurement on the Yantrasetu ArUco card (SRS ID-11, CA-5).
 
 Card: 180 x 180 mm (fits A4), ArUco DICT_4X4_50 markers 0..3 (20 mm) in the corners:
     0 top-left, 1 top-right, 2 bottom-right, 3 bottom-left. Part goes in the middle.
@@ -60,7 +60,7 @@ def card_image(px_per_mm: float = 11.811) -> np.ndarray:
     cv2.line(img, (x0, y0), (x0 + int(round(100 * px_per_mm)), y0), 0, 3)
     for k in (0, 100):
         cv2.line(img, (x0 + int(round(k * px_per_mm)), y0 - 15), (x0 + int(round(k * px_per_mm)), y0 + 15), 0, 3)
-    cv2.putText(img, "PartNear measuring card. Print at 100%: this bar must be 100 mm.", (pad, y0 + 60),
+    cv2.putText(img, "Yantrasetu measuring card. Print at 100%: this bar must be 100 mm.", (pad, y0 + 60),
                 cv2.FONT_HERSHEY_SIMPLEX, 1.1, 0, 2, cv2.LINE_AA)
     return img
 

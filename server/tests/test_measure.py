@@ -5,8 +5,8 @@ import cv2
 import numpy as np
 import pytest
 
-from partnear.ident.parsers import bearing_table
-from partnear.measure.measure import CARD_MM, MARKER_MM, MARKER_ORIGIN, measure_image
+from yantrasetu.ident.parsers import bearing_table
+from yantrasetu.measure.measure import CARD_MM, MARKER_MM, MARKER_ORIGIN, measure_image
 
 W, H = 1500, 2000  # portrait phone photo
 

@@ -1,6 +1,6 @@
-# PartNear
+# Yantrasetu
 
-When a machine stops for a missing spare part, the part is often sitting on a shelf a few kilometres away, in another factory's store, a dealer's back room or a repair shop. PartNear finds it.
+When a machine stops for a missing spare part, the part is often sitting on a shelf a few kilometres away, in another factory's store, a dealer's back room or a repair shop. Yantrasetu finds it.
 
 - **Identify the part** from what the engineer has: a typed number in English, Hindi or Marathi (`6205 2rs c3 urgent`, `६२०५ बेयरिंग ४ नग`), a vernier reading, a photo of the markings, or a photo on the measuring card.
 - **Match by physical spec, not brand.** `6205LLU` and `6205-2RS1` are the same part. `6205DDUCM` is an honest *Equivalent* (NSK CM is treated as C3, verify). Contact vs non-contact seals are a *Close substitute*. Nothing is ever substituted without a person accepting it.
@@ -28,7 +28,7 @@ cd server
 uv sync
 uv run pytest                      # 169 tests, including 142 golden identification cases
 cd ../web && npm install && npm run build && cd ../server
-uv run uvicorn partnear.api.main:app --host 0.0.0.0 --port 8765
+uv run uvicorn yantrasetu.api.main:app --host 0.0.0.0 --port 8765
 ```
 Open http://localhost:8765. The first start seeds a synthetic cluster (18 members, about 418 stock lines). "Reset demo data" re-seeds.
 
@@ -37,7 +37,7 @@ Everything works offline: the web chat simulator stands in for WhatsApp/Telegram
 ### Optional
 - **Secrets** go in `server/.env` (gitignored): `TELEGRAM_BOT_TOKEN=...`, `ANTHROPIC_API_KEY=...`.
 - **Telegram:** with the token set, the bot starts with the server. On each phone, open the bot and send `/start u1` (requester), `/start u2` (neighbour), `/start u4` (dealer).
-- **Live photo reading:** needs `ANTHROPIC_API_KEY` (model `claude-opus-5-5`, override with `PARTNEAR_VISION_MODEL`). Each new photo read is recorded to `server/partnear/vision/fixtures/` so it replays offline later.
+- **Live photo reading:** needs `ANTHROPIC_API_KEY` (model `claude-opus-5-5`, override with `YANTRASETU_VISION_MODEL`). Each new photo read is recorded to `server/yantrasetu/vision/fixtures/` so it replays offline later.
 - **Capture app:** `cd capture && npm install && npx expo start`, scan the QR code with Expo Go on an Android phone on the same Wi-Fi, and enter the laptop's address (`http://<laptop-ip>:8765`).
 - **Measuring card:** print `demo/measuring-card.png` at actual size and check the bar is 100 mm.
 

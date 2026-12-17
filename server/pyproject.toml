@@ -1,7 +1,7 @@
 [project]
-name = "partnear"
+name = "yantrasetu"
 version = "0.1.0"
-description = "PartNear: find a spare part held by a nearby factory, dealer or repair shop"
+description = "Yantrasetu: find a spare part held by a nearby factory, dealer or repair shop"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.21.0",
@@ -35,4 +35,4 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["partnear"]
+packages = ["yantrasetu"]

@@ -1,4 +1,4 @@
-"""Source of truth for UI strings. Run to regenerate partnear/convo/i18n/*.json.
+"""Source of truth for UI strings. Run to regenerate yantrasetu/convo/i18n/*.json.
 Hindi and Marathi need native-speaker review (LO-4)."""
 import json
 from pathlib import Path
@@ -125,10 +125,10 @@ k("req.none_active", "You have no open requests.", "आपकी कोई ख�
 k("req.status_list", "Your requests:\n{lines}", "आपकी मांगें:\n{lines}", "तुमच्या मागण्या:\n{lines}")
 
 # need flow
-k("start.welcome", "Welcome to PartNear. Pick your language.", "PartNear में स्वागत है। भाषा चुनें।", "PartNear मध्ये स्वागत. भाषा निवडा.")
+k("start.welcome", "Welcome to Yantrasetu. Pick your language.", "Yantrasetu में स्वागत है। भाषा चुनें।", "Yantrasetu मध्ये स्वागत. भाषा निवडा.")
 k("lang.pick", "Pick your language.", "भाषा चुनें।", "भाषा निवडा.")
 k("lang.set", "Language updated.", "भाषा बदल दी।", "भाषा बदलली.")
-k("terms.ask", "Before we start: equivalent parts must be checked by your engineer before use. PartNear never substitutes a part on its own.", "शुरू करने से पहले: समकक्ष पार्ट इस्तेमाल से पहले आपके इंजीनियर जांचें। PartNear खुद से कोई पार्ट नहीं बदलता।", "सुरू करण्यापूर्वी: समतुल्य पार्ट वापरण्यापूर्वी तुमच्या इंजिनिअरने तपासावा. PartNear स्वतःहून पार्ट बदलत नाही.")
+k("terms.ask", "Before we start: equivalent parts must be checked by your engineer before use. Yantrasetu never substitutes a part on its own.", "शुरू करने से पहले: समकक्ष पार्ट इस्तेमाल से पहले आपके इंजीनियर जांचें। Yantrasetu खुद से कोई पार्ट नहीं बदलता।", "सुरू करण्यापूर्वी: समतुल्य पार्ट वापरण्यापूर्वी तुमच्या इंजिनिअरने तपासावा. Yantrasetu स्वतःहून पार्ट बदलत नाही.")
 k("terms.ok", "Thanks. You are set up.", "धन्यवाद। आप तैयार हैं।", "धन्यवाद. तुम्ही तयार आहात.")
 k("help", "Type the part you need, e.g. \"6205 2RS C3 urgent\", \"35 52 7 TC\" or \"B42\". Or send a photo of the markings.\n/vernier measure a bearing\n/stock add your stock\n/mystores see your stock\n/status your requests\n/lang language", "जो पार्ट चाहिए वह लिखें, जैसे \"6205 2RS C3 urgent\", \"35 52 7 TC\" या \"B42\"। या मार्किंग की फ़ोटो भेजें।\n/vernier बेयरिंग नापें\n/stock अपना स्टॉक जोड़ें\n/mystores अपना स्टॉक देखें\n/status आपकी मांगें\n/lang भाषा", "हवा असलेला पार्ट लिहा, उदा. \"6205 2RS C3 urgent\", \"35 52 7 TC\" किंवा \"B42\". किंवा मार्किंगचा फोटो पाठवा.\n/vernier बेअरिंग मोजा\n/stock तुमचा स्टॉक जोडा\n/mystores तुमचा स्टॉक पहा\n/status तुमच्या मागण्या\n/lang भाषा")
 k("need.ask", "Which part do you need?", "कौन सा पार्ट चाहिए?", "कोणता पार्ट हवा?")
@@ -146,7 +146,7 @@ k("q.which_part", "I found more than one part. Which one?", "एक से ज�
 k("q.no_standard_size", "These sizes do not match a standard bearing. Re-measure, or check the number.", "यह साइज़ किसी स्टैंडर्ड बेयरिंग से मेल नहीं खाता। फिर से नापें।", "हा साइज कोणत्याही स्टँडर्ड बेअरिंगशी जुळत नाही. पुन्हा मोजा.")
 
 # joining
-k("join.welcome", "Welcome to PartNear. What is your unit or shop called? (e.g. Gear unit G-4)", "PartNear में स्वागत है। आपकी यूनिट या दुकान का नाम क्या है? (जैसे Gear unit G-4)", "PartNear मध्ये स्वागत. तुमच्या युनिट किंवा दुकानाचे नाव काय? (उदा. Gear unit G-4)")
+k("join.welcome", "Welcome to Yantrasetu. What is your unit or shop called? (e.g. Gear unit G-4)", "Yantrasetu में स्वागत है। आपकी यूनिट या दुकान का नाम क्या है? (जैसे Gear unit G-4)", "Yantrasetu मध्ये स्वागत. तुमच्या युनिट किंवा दुकानाचे नाव काय? (उदा. Gear unit G-4)")
 k("join.ask_name", "Please type the name of your unit or shop.", "कृपया अपनी यूनिट या दुकान का नाम लिखें।", "कृपया तुमच्या युनिट किंवा दुकानाचे नाव लिहा.")
 k("join.ask_type", "What kind of member are you?", "आप किस तरह के सदस्य हैं?", "तुम्ही कोणत्या प्रकारचे सदस्य आहात?")
 k("join.ask_area", "Which area?", "कौन सा इलाका?", "कोणता भाग?")
@@ -191,8 +191,10 @@ for code, en, hi, mr in [("not_found", "That item was not found.", "वह आ�
                          ("bad_type", "Unknown deal type.", "अनजान डील प्रकार।", "अज्ञात व्यवहार प्रकार.")]:
     k(f"err.{code}", en, hi, mr)
 
-out = Path(__file__).resolve().parents[1] / "partnear" / "convo" / "i18n"
+out = Path(__file__).resolve().parents[1] / "yantrasetu" / "convo" / "i18n"
 out.mkdir(parents=True, exist_ok=True)
+BRAND = {"en": "Yantrasetu", "hi": "यंत्रसेतु", "mr": "यंत्रसेतु"}  # brand in the reader's script
 for i, lang in enumerate(("en", "hi", "mr")):
-    (out / f"{lang}.json").write_text(json.dumps({key: v[i] for key, v in sorted(S.items())}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    strings = {key: v[i].replace("Yantrasetu", BRAND[lang]).replace("यंत्रसेतु मध्ये", "यंत्रसेतुमध्ये") for key, v in sorted(S.items())}
+    (out / f"{lang}.json").write_text(json.dumps(strings, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 print(len(S), "keys")

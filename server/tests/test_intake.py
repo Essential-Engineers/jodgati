@@ -4,7 +4,7 @@ import io
 
 from openpyxl import Workbook
 
-from partnear.intake.rows import guess_mapping, read_table, rows_from_table
+from yantrasetu.intake.rows import guess_mapping, read_table, rows_from_table
 
 
 def test_csv_hindi_headers_with_title_rows():
