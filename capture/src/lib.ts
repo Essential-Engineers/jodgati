@@ -32,7 +32,7 @@ const S: Record<string, Record<Lang, string>> = {
   email: { en: "Work email", hi: "काम का ईमेल", mr: "कामाचा ईमेल" },
   passphrase: { en: "Passphrase", hi: "पासफ़्रेज़", mr: "पासफ्रेज" },
   sign_in: { en: "Sign in", hi: "साइन इन करें", mr: "साइन इन करा" },
-  held: { en: "The server did not take this photo yet. It is saved and will be sent again.", hi: "सर्वर ने अभी यह फ़ोटो नहीं ली। यह सेव है और फिर भेजी जाएगी।", mr: "सर्व्हरने अजून हा फोटो घेतला नाही. तो सेव्ह आहे आणि पुन्हा पाठवला जाईल." },
+  held: { en: "Too many photos for now. This one is saved and will be sent in a few minutes.", hi: "अभी बहुत सारी फ़ोटो हो गईं। यह सेव है और कुछ मिनट में भेजी जाएगी।", mr: "सध्या खूप फोटो झाले. हा सेव्ह आहे आणि काही मिनिटांत पाठवला जाईल." },
   signed_out: { en: "Your session ended. Sign in again; queued photos are kept.", hi: "आपका सेशन खत्म हुआ। फिर साइन इन करें; बाकी फ़ोटो सुरक्षित हैं।", mr: "तुमचे सेशन संपले. पुन्हा साइन इन करा; बाकी फोटो सुरक्षित आहेत." },
   use_on_web: { en: "To ask nearby, enter this marking in Find a part on the Jodgati website.", hi: "पास में पूछने के लिए यह मार्किंग जोड़गति वेबसाइट पर Find a part में लिखें।", mr: "जवळ विचारण्यासाठी ही मार्किंग जोडगती वेबसाइटवर Find a part मध्ये लिहा." },
   who: { en: "Who is using this phone?", hi: "यह फ़ोन कौन चला रहा है?", mr: "हा फोन कोण वापरत आहे?" },
@@ -136,7 +136,7 @@ const ENDPOINT: Record<Mode, string> = {
 };
 
 export class OfflineError extends Error {}
-/** The server refused for now (no access, too many photos, server trouble). The photo stays queued. */
+/** The server's photo limit is reached for now. The photo stays queued. */
 export class HeldError extends Error {
   constructor(public status: number) {
     super(`held ${status}`);
@@ -162,8 +162,8 @@ export async function upload(settings: Settings, item: OutboxItem): Promise<any>
     throw new OfflineError("offline");
   }
   if (r.status === 401) throw new AuthError("401");
-  // wrong role, rate limited or server trouble: keep the photo and try again later
-  if (r.status === 403 || r.status === 429 || r.status >= 500) throw new HeldError(r.status);
+  // too many photos for now: keep it and try again later. Any other refusal will not change on retry.
+  if (r.status === 429) throw new HeldError(r.status);
   if (!r.ok) throw new ServerError(r.status);
   return r.json();
 }
