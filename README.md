@@ -4,7 +4,7 @@ Jodgati connects businesses in the Nagpur industrial cluster. Create an account,
 
 ## Run locally
 
-Use Python 3.12 with uv and Node 22. From this checkout run `./run.sh` and visit [Jodgati](http://127.0.0.1:8765/). Set `PORT` to change the port. The first build needs access to the package registries. The old `run-demo.sh` shortcut starts the same accounts service.
+Use Python 3.12 with uv and Node 22. From this checkout run `./run.sh` and visit [Jodgati](http://127.0.0.1:8765/). Set `PORT` to change the port. The first build needs access to the package registries.
 
 The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehearsal databases are separate. There is no default login, presenter access, automatic sample stock or reset endpoint. The test suite creates an isolated temporary database. Keep private data and credentials out of Git.
 
@@ -27,6 +27,10 @@ The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehea
 `./record-demo.sh` builds the web app, creates fresh rehearsal data in its own folder (`server/data/rehearsal-<time>/`), starts a private server on port 8766 and records the buyer and a dealer side by side with captions, from request to "Line restarted". The video lands in `recordings/` (about 90 seconds, 1920x1080). It needs ffmpeg and a Playwright Chromium (`cd web && npx playwright install chromium` once, if none is cached).
 
 To present live instead, run `JODGATI_DATA=server/data/rehearsal server/.venv/bin/python -m jodgati.manage seed-rehearsal` from the repo root, start the server with the same `JODGATI_DATA`, and sign in with the logins it prints (`buyer@example.org`, `dealer@example.org`, `storekeeper@example.org`, `reviewer@example.org`, and `newmember@example.org`, which is waiting for review). It refuses to write to the accounts database or to a folder that already has accounts.
+
+## Three-phone demo
+
+`./run-demo.sh` starts the conversation demo on [port 8765](http://127.0.0.1:8765/): three chat phones (requester in Hindi, neighbour store keeper in Marathi, dealer in English), the search radar, a simulated clock (skip time, Sunday 22:00 routing) and reset. There are no logins, so it only runs on localhost, in its own synthetic database (`server/data/demo/jodgati-sim.db`), and refuses the accounts folder or a public `APP_ORIGIN`. With `TELEGRAM_BOT_TOKEN` in `server/.env`, real phones can join a persona. Only exact markings reach nearby stock (for example `6205-2RS1 C3 x2 urgent`); a bare `6205` goes to repair shops only.
 
 ## Data sources
 

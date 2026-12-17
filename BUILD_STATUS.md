@@ -3,6 +3,7 @@
 For the current accounts service and its limitations, see [README.md](README.md). The historical milestones below describe the earlier prototype.
 
 17 Dec: `manage.py seed-rehearsal` (synthetic approved businesses through the real accounts path, cluster mix from MPCB data) and `record-demo.sh` (automatic captioned side-by-side recording). OSM centres for Hingna and Butibori.
+17 Dec: three-phone demo back behind `JODGATI_DEMO=1` (`./run-demo.sh`): no logins, localhost only, separate `jodgati-sim.db`. Seed phone numbers changed to undialable `+91 00000 ...`.
 
 Updated with every commit. IDs refer to the SRS (kept outside this repo). Plan: `BUILD_PLAN.md`.
 

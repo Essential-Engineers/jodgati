@@ -35,6 +35,11 @@ _db_lock = threading.RLock()
 UPLOADS = DATA_DIR / "uploads"
 UPLOADS.mkdir(parents=True, exist_ok=True)
 STATIC = Path(os.environ.get("JODGATI_STATIC", Path(__file__).resolve().parents[2] / "static"))
+DEMO = access.DEMO
+if DEMO and (DATA_DIR.resolve() == (Path(__file__).resolve().parents[2] / "data").resolve()
+             or os.getenv("APP_ORIGIN") or not DATABASE_URL.endswith("/jodgati-sim.db")):
+    raise RuntimeError("Demo mode needs its own JODGATI_DATA folder, a jodgati-sim.db database and localhost. "
+                       "Start it with ./run-demo.sh")
 
 
 @contextlib.contextmanager
@@ -71,20 +76,39 @@ async def lifespan(app: FastAPI):
     origin = os.getenv("APP_ORIGIN", "")
     if origin and not origin.startswith("https://"):
         raise RuntimeError("Use the public HTTPS origin, or leave APP_ORIGIN empty for localhost.")
-    if "jodgati-demo" in DATABASE_URL:
+    if "jodgati-demo" in DATABASE_URL and not DEMO:
         raise RuntimeError("Use a dedicated accounts database.")
     clock.reset()
     init_db()
     with db() as s:
-        if s.scalar(select(User.id).where(User.channel != "web").limit(1)) is not None:
+        if DEMO:
+            if s.scalar(select(Account.user_id).limit(1)) is not None:
+                raise RuntimeError("Demo mode cannot open a database with business accounts.")
+            empty = not s.scalar(select(func.count(Member.id)))
+        elif s.scalar(select(User.id).where(User.channel != "web").limit(1)) is not None:
             raise RuntimeError("Start with a clean accounts database.")
+    if DEMO and empty:
+        from ..seed import seed
+
+        with _db_lock:
+            seed()
     task = asyncio.create_task(_scheduler())
+    if DEMO:
+        from ..adapters import telegram
+
+        try:
+            await telegram.start_if_configured()
+        except Exception as e:
+            print("telegram adapter not started:", e)
     try:
         yield
     finally:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
+        if DEMO:
+            with contextlib.suppress(Exception):
+                await telegram.stop()
 
 
 app = FastAPI(title="Jodgati", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -125,7 +149,7 @@ def sample(name: str):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "demo": True} if DEMO else {"ok": True}
 
 
 @app.get("/api/time")
@@ -950,8 +974,8 @@ def dashboard_events(limit: int = 40):
 # ------------------------------------------------------------------ web app
 
 
-# Never register fixture handlers in the accounts service.
-if DATABASE_URL == os.getenv("JODGATI_TEST_DATABASE") and DATABASE_URL.endswith("/tests.db"):
+# Never register fixture handlers in the accounts service; only in tests or the local demo.
+if DEMO or (DATABASE_URL == os.getenv("JODGATI_TEST_DATABASE") and DATABASE_URL.endswith("/tests.db")):
     app.include_router(legacy)
 
 

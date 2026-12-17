@@ -92,7 +92,8 @@ def seed(s: Session | None = None) -> dict:
                    trust=0.8 if vouched else 0.5, rs_per_hour=rs, is_24x7=is24,
                    hours={"open": "09:00", "close": "18:00", "days": [0, 1, 2, 3, 4, 5]},
                    contact_name=f"{'Store keeper' if mtype == 'factory' else 'Counter'} {code}",
-                   phone=f"+91 90000 {len(members) + 10:05d}", created_at=now - dt.timedelta(days=60))
+                   # Indian mobiles start with 6 to 9; a leading 0 can never reach a real person.
+                   phone=f"+91 00000 {len(members) + 10:05d}", created_at=now - dt.timedelta(days=60))
         s.add(m)
         s.flush()
         members[code] = m

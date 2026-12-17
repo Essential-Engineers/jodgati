@@ -13,6 +13,9 @@ from ..core.limits import consume
 from . import accounts
 
 _actor = ContextVar("actor", default=None)
+# Local three-phone demo: one operator drives every persona, so there are no logins.
+# main.py refuses this mode unless the data folder is separate and the host is localhost.
+DEMO = os.getenv("JODGATI_DEMO") == "1"
 PUBLIC = {("GET", "/api/health"), ("GET", "/api/auth/areas")} | {
     ("POST", "/api/auth/" + action) for action in ("register", "login", "recover", "logout")
 }
@@ -32,7 +35,7 @@ def check_user(user_id):
 
 def authorize(request):
     path = request.url.path
-    if (request.method, path) in PUBLIC:
+    if DEMO or (request.method, path) in PUBLIC:
         return None
     actor = accounts.who(request)
     allowed = [r"/api/auth/(me|password)", r"/api/account/pickup", r"/api/network(/map)?",

@@ -278,9 +278,15 @@ engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} i
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 
+def is_demo_db() -> bool:
+    """The local three-phone demo (JODGATI_DEMO=1) uses its own resettable synthetic database."""
+    return os.getenv("JODGATI_DEMO") == "1" and DATABASE_URL.endswith("/jodgati-sim.db")
+
+
 def init_db(drop: bool = False) -> None:
     if drop:
-        if os.getenv("JODGATI_TEST_DATABASE") != DATABASE_URL or not DATABASE_URL.endswith("/tests.db"):
+        test = os.getenv("JODGATI_TEST_DATABASE") == DATABASE_URL and DATABASE_URL.endswith("/tests.db")
+        if not (test or is_demo_db()):
             raise RuntimeError("Destructive seeding is restricted to the isolated test database")
         Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)

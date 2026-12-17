@@ -93,7 +93,7 @@ export default function Demo() {
           {resetting ? "Resetting" : "Reset demo data"}
         </button>
         <p className="hint">
-          Try on the first phone: <kbd>6205-2RS1 C3 x2 urgent</kbd>, <kbd>६२०५ बेयरिंग ४ नग</kbd> or <kbd>/vernier</kbd>
+          Try on the first phone: <kbd>6205-2RS1 C3 x2 urgent</kbd>, <kbd>६२०५-2RS1 C3 बेयरिंग २ नग, लाइन बंद</kbd> or <kbd>/vernier</kbd>
         </p>
       </div>
 
