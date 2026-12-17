@@ -8,6 +8,7 @@ from sqlalchemy import select
 
 from jodgati.api import network
 from jodgati.api.main import app
+from jodgati.core.areas import AREAS
 from jodgati.core.models import Account, LoginSession, SessionLocal, init_db
 from jodgati.manage import reviewer
 
@@ -169,7 +170,8 @@ def test_private_google_map_and_fallback(client, monkeypatch):
         assert url == "https://maps.googleapis.com/maps/api/staticmap"
         assert dict(params)["key"] == "unit-test-secret"
         assert actor["email"] not in str(params)
-        assert ("markers", "color:blue|21.0985,78.977") in params
+        lat, lon = AREAS["Hingna MIDC"]
+        assert ("markers", f"color:blue|{lat},{lon}") in params
         return httpx.Response(200, content=png, headers={"content-type": "image/png"})
 
     class MapsClient(httpx.Client):

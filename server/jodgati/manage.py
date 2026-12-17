@@ -20,8 +20,19 @@ def reviewer(email: str, grant: bool):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("grant-reviewer", "revoke-reviewer"))
-    parser.add_argument("email")
+    parser.add_argument("action", choices=("grant-reviewer", "revoke-reviewer", "seed-rehearsal"))
+    parser.add_argument("email", nargs="?")
     args = parser.parse_args()
+    if args.action == "seed-rehearsal":
+        from .rehearsal import seed_rehearsal
+
+        r = seed_rehearsal()
+        print(f"Rehearsal data: {r['members']} businesses, {r['stock_lines']} stock lines (synthetic).")
+        print("Logins:", ", ".join(r["logins"]))
+        print("Passphrase for all:", r["passphrase"])
+        print("Saved to", r["file"])
+        raise SystemExit
+    if not args.email:
+        parser.error("email is required")
     reviewer(args.email, args.action == "grant-reviewer")
     print("Reviewer permissions updated. Sign in again.")

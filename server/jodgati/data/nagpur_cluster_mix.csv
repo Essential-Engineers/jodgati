@@ -1,0 +1,147 @@
+area,sector,scale,category,units
+Butibori MIDC,Chemicals,LSI,Red,5
+Butibori MIDC,Chemicals,SSI,Red,4
+Butibori MIDC,Steel and metals,SSI,Red,4
+Butibori MIDC,Textiles,LSI,Red,3
+Butibori MIDC,Automotive and engineering,LSI,Red,2
+Butibori MIDC,Recycling and waste,LSI,Red,2
+Butibori MIDC,Textiles,SSI,Red,2
+Butibori MIDC,Automotive and engineering,SSI,Orange,1
+Butibori MIDC,Automotive and engineering,SSI,Red,1
+Butibori MIDC,Cement and minerals,,,1
+Butibori MIDC,Cement and minerals,LSI,Red,1
+Butibori MIDC,Chemicals,,Red,1
+Butibori MIDC,Chemicals,LSI,Orange,1
+Butibori MIDC,Chemicals,MSI,Red,1
+Butibori MIDC,Chemicals,SSI,,1
+Butibori MIDC,Chemicals,SSI,Orange,1
+Butibori MIDC,Electrical and electronics,SSI,Red,1
+Butibori MIDC,Food and agro,LSI,Red,1
+Butibori MIDC,Food and agro,SSI,Red,1
+Butibori MIDC,Other,SSI,Red,1
+Butibori MIDC,Paper and packaging,LSI,Orange,1
+Butibori MIDC,Paper and packaging,MSI,Green,1
+Butibori MIDC,Plastics and rubber,LSI,Orange,1
+Butibori MIDC,Plastics and rubber,LSI,Red,1
+Butibori MIDC,Steel and metals,,,1
+Butibori MIDC,Steel and metals,LSI,Red,1
+Butibori MIDC,Steel and metals,SSI,Green,1
+Butibori MIDC,Textiles,LSI,Orange,1
+Hingna MIDC,Steel and metals,SSI,Red,11
+Hingna MIDC,Chemicals,SSI,Orange,8
+Hingna MIDC,Steel and metals,LSI,Red,7
+Hingna MIDC,Automotive and engineering,SSI,Red,6
+Hingna MIDC,Chemicals,SSI,Red,4
+Hingna MIDC,Steel and metals,MSI,Red,4
+Hingna MIDC,Automotive and engineering,SSI,Orange,3
+Hingna MIDC,Chemicals,LSI,Red,2
+Hingna MIDC,Power plant,LSI,Red,2
+Hingna MIDC,Steel and metals,,,2
+Hingna MIDC,Steel and metals,SSI,Orange,2
+Hingna MIDC,Textiles,SSI,Orange,2
+Hingna MIDC,Textiles,SSI,Red,2
+Hingna MIDC,Automotive and engineering,,,1
+Hingna MIDC,Automotive and engineering,LSI,Orange,1
+Hingna MIDC,Automotive and engineering,LSI,Red,1
+Hingna MIDC,Automotive and engineering,MSI,Red,1
+Hingna MIDC,Cement and minerals,SSI,Red,1
+Hingna MIDC,Chemicals,,,1
+Hingna MIDC,Chemicals,LSI,Orange,1
+Hingna MIDC,Chemicals,MSI,Red,1
+Hingna MIDC,Electrical and electronics,SSI,Orange,1
+Hingna MIDC,Food and agro,,,1
+Hingna MIDC,Food and agro,,Red,1
+Hingna MIDC,Food and agro,LSI,Red,1
+Hingna MIDC,Food and agro,MSI,Red,1
+Hingna MIDC,Food and agro,SSI,Green,1
+Hingna MIDC,Food and agro,SSI,Orange,1
+Hingna MIDC,Other,SSI,Red,1
+Hingna MIDC,Pharma,SSI,Orange,1
+Hingna MIDC,Plastics and rubber,LSI,Orange,1
+Hingna MIDC,Plastics and rubber,SSI,Red,1
+Hingna MIDC,Power plant,SSI,Orange,1
+Hingna MIDC,Power plant,SSI,Red,1
+Hingna MIDC,Recycling and waste,SSI,Orange,1
+Hingna MIDC,Recycling and waste,SSI,Red,1
+Hingna MIDC,Steel and metals,,Red,1
+Hingna MIDC,Steel and metals,LSI,Orange,1
+Hingna MIDC,Steel and metals,MSI,Orange,1
+Hingna MIDC,Steel and metals,SSI,Green,1
+Hingna MIDC,Textiles,MSI,Red,1
+Kalmeshwar MIDC,Pharma,SSI,Orange,2
+Kalmeshwar MIDC,Pharma,SSI,Red,2
+Kalmeshwar MIDC,Steel and metals,LSI,Red,2
+Kalmeshwar MIDC,Steel and metals,SSI,Red,2
+Kalmeshwar MIDC,Chemicals,MSI,Red,1
+Kalmeshwar MIDC,Chemicals,SSI,Green,1
+Kalmeshwar MIDC,Chemicals,SSI,Red,1
+Kalmeshwar MIDC,Recycling and waste,,,1
+Kalmeshwar MIDC,Recycling and waste,LSI,Red,1
+Kalmeshwar MIDC,Recycling and waste,SSI,Red,1
+Kamptee,Steel and metals,SSI,Red,7
+Kamptee,Chemicals,SSI,Red,2
+Kamptee,Recycling and waste,SSI,Red,2
+Kamptee,Automotive and engineering,SSI,Green,1
+Kamptee,Cement and minerals,LSI,Red,1
+Kamptee,Electrical and electronics,,Red,1
+Kamptee,Food and agro,SSI,Orange,1
+Kamptee,Food and agro,SSI,Red,1
+Kamptee,Other,SSI,Red,1
+Kamptee,Pharma,SSI,Orange,1
+Kamptee,Power plant,LSI,Red,1
+Kamptee,Steel and metals,LSI,Red,1
+Kamptee,Steel and metals,MSI,Red,1
+MIHAN,Automotive and engineering,LSI,Red,1
+MIHAN,Food and agro,LSI,Orange,1
+MIHAN,Food and agro,SSI,Red,1
+MIHAN,Pharma,LSI,Orange,1
+MIHAN,Steel and metals,LSI,Red,1
+Nagpur city,Chemicals,SSI,Red,5
+Nagpur city,Food and agro,LSI,Red,5
+Nagpur city,Steel and metals,LSI,Red,5
+Nagpur city,Automotive and engineering,SSI,Orange,4
+Nagpur city,Cement and minerals,LSI,Red,4
+Nagpur city,Chemicals,LSI,Red,4
+Nagpur city,Power plant,LSI,Red,4
+Nagpur city,Steel and metals,SSI,Red,4
+Nagpur city,Food and agro,SSI,Orange,3
+Nagpur city,Food and agro,SSI,Red,3
+Nagpur city,Textiles,LSI,Red,3
+Nagpur city,Chemicals,SSI,Orange,2
+Nagpur city,Other,SSI,Red,2
+Nagpur city,Paper and packaging,SSI,Orange,2
+Nagpur city,Automotive and engineering,,,1
+Nagpur city,Automotive and engineering,SSI,,1
+Nagpur city,Cement and minerals,,,1
+Nagpur city,Chemicals,,,1
+Nagpur city,Food and agro,LSI,Orange,1
+Nagpur city,Other,SSI,Orange,1
+Nagpur city,Pharma,SSI,Red,1
+Nagpur city,Power plant,,,1
+Nagpur city,Power plant,,Red,1
+Nagpur city,Recycling and waste,SSI,Red,1
+Nagpur city,Steel and metals,,,1
+Nagpur city,Steel and metals,LSI,Orange,1
+Nagpur city,Steel and metals,MSI,Orange,1
+Nagpur city,Steel and metals,SSI,Orange,1
+Nagpur city,Textiles,LSI,Orange,1
+Nagpur city,Textiles,SSI,Orange,1
+Saoner,Food and agro,LSI,Red,2
+Saoner,Automotive and engineering,SSI,Orange,1
+Saoner,Cement and minerals,LSI,,1
+Saoner,Cement and minerals,LSI,Red,1
+Saoner,Chemicals,LSI,Red,1
+Saoner,Food and agro,SSI,Orange,1
+Saoner,Paper and packaging,LSI,Red,1
+Saoner,Power plant,LSI,Red,1
+Umred MIDC,Cement and minerals,LSI,Red,3
+Umred MIDC,Steel and metals,LSI,Red,3
+Umred MIDC,Food and agro,LSI,Red,2
+Umred MIDC,Food and agro,SSI,Orange,1
+Umred MIDC,Power plant,,,1
+Umred MIDC,Power plant,LSI,Red,1
+Umred MIDC,Power plant,SSI,Red,1
+Umred MIDC,Steel and metals,MSI,Red,1
+Wanadongri,Paper and packaging,SSI,Orange,1
+Wanadongri,Steel and metals,LSI,Red,1
+Wanadongri,Steel and metals,MSI,Orange,1

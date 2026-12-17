@@ -19,3 +19,4 @@ server/data/
 *.db-*
 .env.*
 !.env.example
+recordings/

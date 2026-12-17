@@ -22,6 +22,19 @@ The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehea
 4. In a separate browser profile, a buyer can request that marking and confirm the search. The supplier responds in **Supplier inbox**. When the buyer reserves, pickup contact details become visible. Travel estimates use approximate area centres. Confirm the price, location and exact part directly.
 5. The default hold is two hours. Show the six-digit code at pickup. The supplier verifies it to deduct stock. Codes expire after 15 minutes or five failed attempts. Buyers can regenerate a code after 15 seconds. Confirm receipt and close the request or mark the line restarted.
 
+## Record the demo
+
+`./record-demo.sh` builds the web app, creates fresh rehearsal data in its own folder (`server/data/rehearsal-<time>/`), starts a private server on port 8766 and records the buyer and a dealer side by side with captions, from request to "Line restarted". The video lands in `recordings/` (about 90 seconds, 1920x1080). It needs ffmpeg and a Playwright Chromium (`cd web && npx playwright install chromium` once, if none is cached).
+
+To present live instead, run `JODGATI_DATA=server/data/rehearsal server/.venv/bin/python -m jodgati.manage seed-rehearsal` from the repo root, start the server with the same `JODGATI_DATA`, and sign in with the logins it prints (`buyer@example.org`, `dealer@example.org`, `storekeeper@example.org`, `reviewer@example.org`, and `newmember@example.org`, which is waiting for review). It refuses to write to the accounts database or to a folder that already has accounts.
+
+## Data sources
+
+- **Cluster mix:** the share of sectors in each industrial area comes from the public [MPCB hazardous-waste inventory for Nagpur](https://www.mpcb.gov.in/sites/default/files/inventory-2021/Nagpur.pdf) (257 entries; 83 in Hingna, 43 in Butibori). `server/scripts/mpcb_cluster.py` reduces it to area, sector, scale and category counts in `server/jodgati/data/nagpur_cluster_mix.csv`. Unit names and contact details are never stored. It covers only units that report hazardous waste, so it is a subset of the cluster.
+- **Area centres:** Hingna and Butibori use the MIDC estate outlines in OpenStreetMap (data (c) OpenStreetMap contributors, ODbL).
+- **Bearing sizes:** ISO 15 dimensions cross-checked against two catalogues, listed in `server/jodgati/ident/tables/SOURCES.md`.
+- **Rehearsal businesses and stock are synthetic.** Names are type and area labels, emails use `example.org`, and phone numbers start `+91 0`, which no Indian mobile number does. Real stock goes in only from businesses that register themselves.
+
 ## Maps and deployment
 
 - Set `GOOGLE_MAPS_API_KEY` in `server/.env` or the service environment. Keep this file private. Enable [Maps Static API](https://developers.google.com/maps/documentation/maps-static/start) and billing, restrict the key to this API and the server's outbound IP, and configure quotas. Restart after changes. The signed-in network map uses area centres only. If unavailable, area counts and Google Maps links still work. Opening a pickup link sends the chosen address to Google.
@@ -32,3 +45,7 @@ The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehea
 ## Development checks
 
 From `web/`, run `npm ci && npm run build`. For local UI changes run `npm run dev` alongside the API. From `server/`, run `uv run --frozen pytest` and `uv run ruff check .`. Account and map regression tests live in `tests/test_accounts.py` and use a mock Maps response. Earlier prototype milestones are archived in [BUILD_STATUS.md](BUILD_STATUS.md).
+
+## License
+
+MIT, see [LICENSE](LICENSE). Dependencies keep their own licenses (python-telegram-bot LGPL-3.0, OpenCV Apache-2.0, IBM Plex fonts SIL OFL 1.1).
