@@ -26,7 +26,7 @@ export default function App() {
       <header className="topbar">
         <a className="brand" href="#demo">
           <span className="brand-mark" aria-hidden="true" />
-          Yantrasetu
+          Jodgati
         </a>
         <nav>
           {PAGES.map((p) => (

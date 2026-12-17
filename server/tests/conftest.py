@@ -1,5 +1,5 @@
 import os
 import tempfile
 
-os.environ.setdefault("YANTRASETU_DATA", tempfile.mkdtemp(prefix="yantrasetu-test-"))
-os.environ.setdefault("YANTRASETU_FIXTURES_ONLY", "1")
+os.environ.setdefault("JODGATI_DATA", tempfile.mkdtemp(prefix="jodgati-test-"))
+os.environ.setdefault("JODGATI_FIXTURES_ONLY", "1")

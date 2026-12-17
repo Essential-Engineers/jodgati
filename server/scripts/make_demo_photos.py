@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from yantrasetu.vision import llm
+from jodgati.vision import llm
 
 OUT = Path(__file__).resolve().parents[2] / "demo"
 OUT.mkdir(exist_ok=True)

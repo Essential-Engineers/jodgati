@@ -1,4 +1,4 @@
-# Yantrasetu build plan (16 to 19 Dec 2026)
+# Jodgati build plan (16 to 19 Dec 2026)
 
 Replaces the 13 Dec plan in `../partnear-research.md` section 11, which assumed work started Sunday. Requirement IDs (ID-2, BC-1...) refer to `../SRS.md`. Live status is in `BUILD_STATUS.md`.
 
@@ -19,7 +19,7 @@ Replaces the 13 Dec plan in `../partnear-research.md` section 11, which assumed 
 ```
 app/
   BUILD_PLAN.md  BUILD_STATUS.md  README.md
-  server/yantrasetu/
+  server/jodgati/
     ident/      normalise, bearings, seals, belts, engine, tables/*.csv
     intake/     chat line, Excel mapper, register photo
     core/       models, db, clock, matching, waves, requests, deals, events

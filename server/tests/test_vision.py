@@ -4,10 +4,10 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from yantrasetu.convo.engine import handle
-from yantrasetu.core.models import Outbox, SessionLocal, User
-from yantrasetu.seed import seed
-from yantrasetu.vision import markings, register
+from jodgati.convo.engine import handle
+from jodgati.core.models import Outbox, SessionLocal, User
+from jodgati.seed import seed
+from jodgati.vision import markings, register
 
 DEMO = Path(__file__).resolve().parents[2] / "demo"
 

@@ -23,13 +23,13 @@ Legend: DONE (verified), WIP, TODO, CUT.
 ## Requirement detail
 | ID | Status | Notes |
 |---|---|---|
-| ID-1 normalise (Devanagari digits, Hinglish, Roman Marathi, brands, qty, urgency) | DONE | `yantrasetu/ident/normalise.py` |
+| ID-1 normalise (Devanagari digits, Hinglish, Roman Marathi, brands, qty, urgency) | DONE | `jodgati/ident/normalise.py` |
 | ID-2 deep groove ball bearings 60/62/63/68/69, suffix families, clearance | DONE | 64-row table, 2 sources (`ident/tables/SOURCES.md`) |
 | ID-3 oil seals | DONE | |
 | ID-4 V-belts A/B/C | DONE | |
 | ID-5 chain ISO/ANSI as CLOSE | DONE | |
 | ID-6 never guess, ask a question | DONE | question codes: what_part, unknown_designation, bearing_or_seal, confirm_seal, ask_width, which_part |
-| ID-7 tiers with reason codes | DONE | `yantrasetu/ident/spec.py` |
+| ID-7 tiers with reason codes | DONE | `jodgati/ident/spec.py` |
 | ID-8, ID-9 vernier snap | DONE (engine) | bot flow in M5 |
 | ID-13 alias lookup | DONE (engine) | persistence in M2 |
 
@@ -55,7 +55,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 | CA-9 APK | TODO | `npx eas-cli@latest build -p android --profile preview` needs an Expo account; no local Android SDK on this laptop |
 
 ## How to run (dev)
-- Server: `cd server && uv run uvicorn yantrasetu.api.main:app --port 8765` (port 8000 is taken on the build laptop)
+- Server: `cd server && uv run uvicorn jodgati.api.main:app --port 8765` (port 8000 is taken on the build laptop)
 - Web dev: `cd web && npm install && npm run dev` (proxies /api to 8765), or `npm run build` to serve from the server at http://localhost:8765
 
 ## Open items

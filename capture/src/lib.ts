@@ -23,7 +23,7 @@ export async function saveSettings(s: Settings) {
 // ---------------------------------------------------------------- strings (LO-1)
 
 const S: Record<string, Record<Lang, string>> = {
-  setup_title: { en: "Connect to Yantrasetu", hi: "यंत्रसेतु से जोड़ें", mr: "यंत्रसेतुशी जोडा" },
+  setup_title: { en: "Connect to Jodgati", hi: "जोड़गति से जोड़ें", mr: "जोडगतीशी जोडा" },
   server: { en: "Server address", hi: "सर्वर पता", mr: "सर्व्हर पत्ता" },
   load_users: { en: "Find users", hi: "यूज़र खोजें", mr: "युजर शोधा" },
   who: { en: "Who is using this phone?", hi: "यह फ़ोन कौन चला रहा है?", mr: "हा फोन कोण वापरत आहे?" },

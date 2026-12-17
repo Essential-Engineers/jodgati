@@ -1,4 +1,4 @@
-"""FastAPI server (SRS section 5.2). Run: uv run uvicorn yantrasetu.api.main:app --port 8765"""
+"""FastAPI server (SRS section 5.2). Run: uv run uvicorn jodgati.api.main:app --port 8765"""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from ..intake import rows as intake
 _db_lock = threading.RLock()
 UPLOADS = DATA_DIR / "uploads"
 UPLOADS.mkdir(parents=True, exist_ok=True)
-STATIC = Path(os.environ.get("YANTRASETU_STATIC", Path(__file__).resolve().parents[2] / "static"))
+STATIC = Path(os.environ.get("JODGATI_STATIC", Path(__file__).resolve().parents[2] / "static"))
 
 
 @contextlib.contextmanager
@@ -89,7 +89,7 @@ async def lifespan(app: FastAPI):
         pass
 
 
-app = FastAPI(title="Yantrasetu", lifespan=lifespan)
+app = FastAPI(title="Jodgati", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -337,7 +337,7 @@ def card_png():
 
     ok, buf = cv2.imencode(".png", card_image())
     return Response(buf.tobytes(), media_type="image/png",
-                    headers={"Content-Disposition": 'inline; filename="yantrasetu-measuring-card.png"'})
+                    headers={"Content-Disposition": 'inline; filename="jodgati-measuring-card.png"'})
 
 
 # ------------------------------------------------------------------ stock

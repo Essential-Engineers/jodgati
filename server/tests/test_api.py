@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from yantrasetu.api.main import app
+from jodgati.api.main import app
 
 
 def test_api_smoke():

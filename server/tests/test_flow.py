@@ -3,10 +3,10 @@
 import pytest
 from sqlalchemy import select
 
-from yantrasetu.convo.engine import handle
-from yantrasetu.core import clock, flow
-from yantrasetu.core.models import Broadcast, Deal, HandoffTask, Member, Outbox, Request, SessionLocal, Stock, Unmet, User
-from yantrasetu.seed import seed
+from jodgati.convo.engine import handle
+from jodgati.core import clock, flow
+from jodgati.core.models import Broadcast, Deal, HandoffTask, Member, Outbox, Request, SessionLocal, Stock, Unmet, User
+from jodgati.seed import seed
 
 
 @pytest.fixture()
@@ -173,7 +173,7 @@ def test_hindi_messages(env):
 
 def test_join_flow_creates_unvouched_member(env):
     s, p = env
-    from yantrasetu.core import clock as _c
+    from jodgati.core import clock as _c
 
     u = User(member_id=None, name="New phone", lang="en", roles=[], channel="sim", created_at=_c.now())
     s.add(u); s.commit()

@@ -3,7 +3,7 @@
 Every response is stored under vision/fixtures/, keyed by task + image hash, so a
 demo can replay it with networking off. Order of lookup:
   1. fixture file for this image (recorded or synthetic demo fixture)
-  2. live API call, unless YANTRASETU_FIXTURES_ONLY=1 or no credentials -> None
+  2. live API call, unless JODGATI_FIXTURES_ONLY=1 or no credentials -> None
 
 The model output is never trusted directly: callers push every string through the
 rule-based identification engine, which only accepts table hits.
@@ -18,7 +18,7 @@ import os
 from pathlib import Path
 
 FIXTURES = Path(__file__).parent / "fixtures"
-MODEL = os.environ.get("YANTRASETU_VISION_MODEL", "claude-opus-5-5")
+MODEL = os.environ.get("JODGATI_VISION_MODEL", "claude-opus-5-5")
 MAX_SIDE = 1800  # px; keeps uploads small and well under the API image limit
 _FAILED: set[str] = set()  # image keys whose live call failed in this process; not retried
 
@@ -103,7 +103,7 @@ def _prepare(data: bytes, path: str) -> tuple[str, str]:
 
 
 def _live_allowed() -> bool:
-    if os.environ.get("YANTRASETU_FIXTURES_ONLY") == "1":
+    if os.environ.get("JODGATI_FIXTURES_ONLY") == "1":
         return False
     return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
                 or os.environ.get("ANTHROPIC_PROFILE"))

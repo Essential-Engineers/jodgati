@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "Yantrasetu Capture",
-    "slug": "yantrasetu-capture",
+    "name": "Jodgati Capture",
+    "slug": "jodgati-capture",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -17,7 +17,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "in.yantrasetu.capture"
+      "package": "in.jodgati.capture"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -26,7 +26,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Yantrasetu uses the camera to photograph parts, markings and store registers.",
+          "cameraPermission": "Jodgati uses the camera to photograph parts, markings and store registers.",
           "recordAudioAndroid": false
         }
       ]

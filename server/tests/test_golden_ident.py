@@ -2,9 +2,9 @@
 
 import pytest
 
-from yantrasetu.ident.engine import alias_key, identify
-from yantrasetu.ident.parsers import display, snap_bearing
-from yantrasetu.ident.spec import Spec, Tier, compare
+from jodgati.ident.engine import alias_key, identify
+from jodgati.ident.parsers import display, snap_bearing
+from jodgati.ident.spec import Spec, Tier, compare
 
 B6205 = "BRG-DGBB:25x52x15"
 
