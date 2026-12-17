@@ -32,6 +32,10 @@ To present live instead, run `JODGATI_DATA=server/data/rehearsal server/.venv/bi
 
 `./run-demo.sh` starts the conversation demo on [port 8765](http://127.0.0.1:8765/): three chat phones (requester in Hindi, neighbour store keeper in Marathi, dealer in English), the search radar, a simulated clock (skip time, Sunday 22:00 routing) and reset. There are no logins, so it only runs on localhost, in its own synthetic database (`server/data/demo/jodgati-sim.db`), and refuses the accounts folder or a public `APP_ORIGIN`. With `TELEGRAM_BOT_TOKEN` in `server/.env`, real phones can join a persona. Only exact markings reach nearby stock (for example `6205-2RS1 C3 x2 urgent`); a bare `6205` goes to repair shops only.
 
+## Capture phone app
+
+`capture/` is the Android photo app (Expo): read a part's markings, measure a bearing on the printed card, or photograph a store register to add stock. On the accounts service, sign in with the same email and passphrase as the website. The app keeps a 12 hour session token and asks again when it ends; queued photos are kept. Against `./run-demo.sh` it lists the demo personas instead. The server only accepts localhost, so connect the phone by USB and run `adb reverse tcp:8765 tcp:8765`, then use `http://127.0.0.1:8765` as the server address. Start the app with `cd capture && npx expo start`. Photo reading is limited to 30 photos per user per 10 minutes.
+
 ## Data sources
 
 - **Cluster mix:** the share of sectors in each industrial area comes from the public [MPCB hazardous-waste inventory for Nagpur](https://www.mpcb.gov.in/sites/default/files/inventory-2021/Nagpur.pdf) (257 entries; 83 in Hingna, 43 in Butibori). `server/scripts/mpcb_cluster.py` reduces it to area, sector, scale and category counts in `server/jodgati/data/nagpur_cluster_mix.csv`. Unit names and contact details are never stored. It covers only units that report hazardous waste, so it is a subset of the cluster.

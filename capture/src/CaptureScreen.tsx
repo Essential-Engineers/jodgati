@@ -5,7 +5,7 @@ import { Accelerometer } from "expo-sensors";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { C } from "./theme";
-import { enqueue, Mode, OfflineError, remove, Settings, t, upload } from "./lib";
+import { AuthError, enqueue, HeldError, Mode, OfflineError, remove, Settings, t, upload } from "./lib";
 
 const LEVEL_DEG = 6; // shutter allowed below this tilt
 const AUTO_DEG = 4; // auto-capture below this tilt, held for AUTO_MS
@@ -16,11 +16,13 @@ export default function CaptureScreen({
   settings,
   onDone,
   onBack,
+  onSignedOut,
 }: {
   mode: Mode;
   settings: Settings;
   onDone: (result: any, mode: Mode) => void;
   onBack: () => void;
+  onSignedOut: () => void;
 }) {
   const L = settings.lang;
   const [perm, requestPerm] = useCameraPermissions();
@@ -74,6 +76,8 @@ export default function CaptureScreen({
         onDone(result, mode);
       } catch (e) {
         if (e instanceof OfflineError) setMsg(t(L, "saved_offline"));
+        else if (e instanceof HeldError) setMsg(t(L, "held"));
+        else if (e instanceof AuthError) onSignedOut();
         else {
           await remove(item.id);
           setMsg(t(L, "server_error"));

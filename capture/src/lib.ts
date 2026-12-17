@@ -6,7 +6,9 @@ import { fetch } from "expo/fetch";
 
 export type Lang = "en" | "hi" | "mr";
 export type Mode = "measure" | "markings" | "register";
-export type Settings = { server: string; userId: number; memberId: number; name: string; lang: Lang };
+// token: session from signing in to the accounts app. No token means the local three-phone demo,
+// which has no logins (./run-demo.sh) and picks a persona instead.
+export type Settings = { server: string; userId: number; memberId: number; name: string; lang: Lang; token?: string };
 
 const SETTINGS_KEY = "pn.settings";
 const OUTBOX_KEY = "pn.outbox";
@@ -26,6 +28,13 @@ const S: Record<string, Record<Lang, string>> = {
   setup_title: { en: "Connect to Jodgati", hi: "जोड़गति से जोड़ें", mr: "जोडगतीशी जोडा" },
   server: { en: "Server address", hi: "सर्वर पता", mr: "सर्व्हर पत्ता" },
   load_users: { en: "Find users", hi: "यूज़र खोजें", mr: "युजर शोधा" },
+  connect: { en: "Connect", hi: "जोड़ें", mr: "जोडा" },
+  email: { en: "Work email", hi: "काम का ईमेल", mr: "कामाचा ईमेल" },
+  passphrase: { en: "Passphrase", hi: "पासफ़्रेज़", mr: "पासफ्रेज" },
+  sign_in: { en: "Sign in", hi: "साइन इन करें", mr: "साइन इन करा" },
+  held: { en: "The server did not take this photo yet. It is saved and will be sent again.", hi: "सर्वर ने अभी यह फ़ोटो नहीं ली। यह सेव है और फिर भेजी जाएगी।", mr: "सर्व्हरने अजून हा फोटो घेतला नाही. तो सेव्ह आहे आणि पुन्हा पाठवला जाईल." },
+  signed_out: { en: "Your session ended. Sign in again; queued photos are kept.", hi: "आपका सेशन खत्म हुआ। फिर साइन इन करें; बाकी फ़ोटो सुरक्षित हैं।", mr: "तुमचे सेशन संपले. पुन्हा साइन इन करा; बाकी फोटो सुरक्षित आहेत." },
+  use_on_web: { en: "To ask nearby, enter this marking in Find a part on the Jodgati website.", hi: "पास में पूछने के लिए यह मार्किंग जोड़गति वेबसाइट पर Find a part में लिखें।", mr: "जवळ विचारण्यासाठी ही मार्किंग जोडगती वेबसाइटवर Find a part मध्ये लिहा." },
   who: { en: "Who is using this phone?", hi: "यह फ़ोन कौन चला रहा है?", mr: "हा फोन कोण वापरत आहे?" },
   measure: { en: "Measure part", hi: "पार्ट नापें", mr: "पार्ट मोजा" },
   measure_sub: { en: "Bearing on the measuring card", hi: "बेयरिंग को मापने वाले कार्ड पर रखें", mr: "बेअरिंग मोजण्याच्या कार्डवर ठेवा" },
@@ -75,19 +84,48 @@ export function t(lang: Lang, key: string): string {
 
 // ---------------------------------------------------------------- API
 
-export async function getJSON(settings: Pick<Settings, "server">, path: string) {
-  const r = await fetch(`${settings.server}${path}`);
+type Conn = Pick<Settings, "server" | "token">;
+
+// The accounts app keeps sessions in a browser cookie; the phone sends the same token as a header.
+function auth(settings: Conn): Record<string, string> {
+  return settings.token ? { Authorization: `Bearer ${settings.token}` } : {};
+}
+
+/** The session is missing or expired: sign in again. Never a reason to drop queued photos. */
+export class AuthError extends Error {}
+
+function check(r: Response) {
+  if (r.status === 401) throw new AuthError("401");
   if (!r.ok) throw new Error(`${r.status}`);
+}
+
+export async function getJSON(settings: Conn, path: string) {
+  const r = await fetch(`${settings.server}${path}`, { headers: auth(settings) });
+  check(r);
   return r.json();
 }
 
-export async function postJSON(settings: Settings, path: string, body?: any) {
+export async function postJSON(settings: Conn, path: string, body?: any) {
   const r = await fetch(`${settings.server}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...auth(settings) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`${r.status}`);
+  check(r);
+  return r.json();
+}
+
+/** Sign in to the accounts app. Returns the session token and who is signed in. */
+export async function signIn(server: string, email: string, password: string) {
+  const r = await fetch(`${server}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim(), password, app: true }),
+  });
+  if (!r.ok) {
+    const detail = await r.json().then((j: any) => j.detail, () => null);
+    throw new Error(typeof detail === "string" ? detail : `${r.status}`);
+  }
   return r.json();
 }
 
@@ -98,6 +136,12 @@ const ENDPOINT: Record<Mode, string> = {
 };
 
 export class OfflineError extends Error {}
+/** The server refused for now (no access, too many photos, server trouble). The photo stays queued. */
+export class HeldError extends Error {
+  constructor(public status: number) {
+    super(`held ${status}`);
+  }
+}
 export class ServerError extends Error {
   constructor(public status: number) {
     super(`server ${status}`);
@@ -113,10 +157,13 @@ export async function upload(settings: Settings, item: OutboxItem): Promise<any>
   fd.append("lang", settings.lang);
   let r;
   try {
-    r = await fetch(`${settings.server}${ENDPOINT[item.mode]}`, { method: "POST", body: fd });
+    r = await fetch(`${settings.server}${ENDPOINT[item.mode]}`, { method: "POST", body: fd, headers: auth(settings) });
   } catch {
     throw new OfflineError("offline");
   }
+  if (r.status === 401) throw new AuthError("401");
+  // wrong role, rate limited or server trouble: keep the photo and try again later
+  if (r.status === 403 || r.status === 429 || r.status >= 500) throw new HeldError(r.status);
   if (!r.ok) throw new ServerError(r.status);
   return r.json();
 }
@@ -177,6 +224,7 @@ export async function flush(settings: Settings): Promise<{ item: OutboxItem; res
         await remove(item.id); // the server rejected it; retrying will not help
         continue;
       }
+      if (e instanceof AuthError) throw e; // keep everything; the app asks to sign in again
       break; // still offline; keep order
     }
   }

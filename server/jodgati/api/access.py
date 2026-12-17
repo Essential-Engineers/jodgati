@@ -39,13 +39,13 @@ def authorize(request):
         return None
     actor = accounts.who(request)
     allowed = [r"/api/auth/(me|password)", r"/api/account/pickup", r"/api/network",
-               r"/api/time", r"/api/identify/(text|vernier)"]
+               r"/api/time", r"/api/identify/(text|vernier|markings|measure)"]
     if "requester" in actor["roles"]:
         allowed += [r"/api/requests(/\d+(/(offers|confirm|cancel|accept))?)?",
                     r"/api/deals/\d+/(regenerate|delivered|restarted)"]
     if "holder" in actor["roles"]:
         allowed += [r"/api/inbox", r"/api/broadcasts/\d+/reply", r"/api/deals/\d+/picked",
-                    r"/api/stock(/(\d+|confirm|import(/\d+/(remap|commit))?))?",
+                    r"/api/stock(/(\d+|confirm|register-photo|import(/\d+/(remap|commit))?))?",
                     r"/api/review/\d+/(fix|drop)"]
     if "admin" in actor["roles"]:
         allowed += [r"/api/dashboard/(metrics|unmet)", r"/api/approvals", r"/api/members/\d+/vouch"]

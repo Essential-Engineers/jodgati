@@ -65,6 +65,7 @@ class Credentials(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: str = Field(max_length=254)
     password: SecretStr = Field(min_length=1, max_length=256)
+    app: bool = False  # the Capture phone app has no cookie jar; it asks for the token in the reply
 
     @field_validator("email")
     @classmethod
@@ -111,19 +112,26 @@ def session_cookie(request, response, token):
                         max_age=SESSION_SECONDS, path="/")
 
 
-def sign_in(s, account, request, response):
+def session_token(request):
+    """The web app sends the session cookie; the Capture phone app sends the same token as a bearer header."""
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    return token.strip() if scheme.lower() == "bearer" and token.strip() else request.cookies.get("jodgati_session", "")
+
+
+def sign_in(s, account, request, response, give_token=False):
     now = real_now()
-    old = digest(request.cookies.get("jodgati_session", ""))
+    old = digest(session_token(request))
     s.execute(delete(LoginSession).where((LoginSession.expires_at <= now) | (LoginSession.token_hash == old)))
     token = secrets.token_urlsafe(32)
     s.add(LoginSession(token_hash=digest(token), user_id=account.user_id,
                        expires_at=now + dt.timedelta(seconds=SESSION_SECONDS)))
     session_cookie(request, response, token)
-    return describe(s, account)
+    actor = describe(s, account)
+    return {**actor, "token": token} if give_token else actor
 
 
 def who(request):
-    token = request.cookies.get("jodgati_session")
+    token = session_token(request)
     if not token:
         raise HTTPException(401, "Sign in to continue.")
     with SessionLocal() as s:
@@ -183,7 +191,7 @@ def login(body: Credentials, request: Request, response: Response):
         account = s.scalar(select(Account).filter_by(email=body.email, disabled=False, password_hash=stored))
         if not valid or not account:
             raise HTTPException(401, "Incorrect email or password.")
-        return sign_in(s, account, request, response)
+        return sign_in(s, account, request, response, give_token=body.app)
 
 
 def replace_credentials(request, response, account, password):
@@ -223,7 +231,7 @@ def change_password(body: ChangePassword, request: Request, response: Response):
 
 @router.post("/logout")
 def logout(request: Request, response: Response):
-    token = request.cookies.get("jodgati_session", "")
+    token = session_token(request)
     with SessionLocal.begin() as s:
         s.execute(delete(LoginSession).filter_by(token_hash=digest(token)))
     response.delete_cookie("jodgati_session", path="/")

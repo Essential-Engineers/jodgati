@@ -21,6 +21,7 @@ from ..convo.engine import handle
 from ..convo.render import part_label, reason_text
 from ..core import clock, flow
 from ..core.events import log
+from ..core.limits import consume
 from ..core import reservations
 from ..ident.evidence import assess
 from . import access, network
@@ -337,11 +338,22 @@ def _save_upload(name: str, data: bytes) -> Path:
     return path
 
 
-@legacy.post("/api/identify/markings")
+def _photo_actor(kind: str, user_id: int, member_id: int = 0) -> tuple[int, int]:
+    """Signed in (accounts app, Capture phone app): the session decides who is asking, whatever
+    the form says, and photo reading is rate limited because it can spend the vision API key."""
+    actor = access._actor.get()
+    if actor is None:  # three-phone demo and tests: no logins
+        return user_id, member_id
+    consume((f"photo:{kind}:user:{actor['user_id']}", 30, 600))
+    return actor["user_id"], actor["member_id"]
+
+
+@app.post("/api/identify/markings")
 async def identify_markings(file: UploadFile = File(...), user_id: int = Form(0), lang: str = Form("en")):
     from ..vision import llm, markings
     if user_id:
         access.check_user(user_id)
+    user_id, _ = _photo_actor("markings", user_id)
 
     data = await _upload(file)
     path = _save_upload(file.filename or "photo.jpg", data)
@@ -364,10 +376,13 @@ async def identify_markings(file: UploadFile = File(...), user_id: int = Form(0)
         return {"text": text, "result": out, "recorded": recorded, "capture_id": cap.id}
 
 
-@legacy.post("/api/identify/measure")
+@app.post("/api/identify/measure")
 async def identify_measure(file: UploadFile = File(...), user_id: int = Form(0), lang: str = Form("en"),
                            seal: str = Form("")):
     from ..measure import measure as M
+    if user_id:
+        access.check_user(user_id)
+    user_id, _ = _photo_actor("measure", user_id)
 
     data = await _upload(file)
     path = _save_upload(file.filename or "measure.jpg", data)
@@ -651,9 +666,13 @@ def stock_commit(imp_id: int):
         return res
 
 
-@legacy.post("/api/stock/register-photo")
-async def register_photo(member_id: int = Form(...), file: UploadFile = File(...)):
-    access.check_member(member_id)
+@app.post("/api/stock/register-photo")
+async def register_photo(member_id: int = Form(0), file: UploadFile = File(...)):
+    if member_id:
+        access.check_member(member_id)
+    _, member_id = _photo_actor("register", 0, member_id)
+    if not member_id:
+        raise HTTPException(422, "Choose whose stock this register belongs to.")
     from ..vision import llm, register
 
     data = await _upload(file)

@@ -179,3 +179,37 @@ def test_sessions_and_empty_inventory_survive_restart(client):
         assert restarted.get("/api/auth/me").json() == actor
         assert restarted.get("/api/stock?member_id=1").json()["lines"] == []
         assert restarted.get("/api/requests").json() == []
+
+
+def test_capture_app_signs_in_with_a_bearer_token_and_uploads_photos(client):
+    from pathlib import Path
+    demo = Path(__file__).resolve().parents[2] / "demo"
+    photo, page = (demo / "demo-markings.jpg").read_bytes(), (demo / "register.png").read_bytes()
+    routes = ("identify/markings", "identify/measure", "stock/register-photo")
+    for route in routes:  # no session: the 401 the phone used to get
+        assert client.post("/api/" + route, files={"file": ("p.jpg", photo)}).status_code == 401
+    other = register(client, "other")["actor"]
+    client.cookies.clear()
+    actor = register(client)["actor"]
+    assert "token" not in client.post("/api/auth/login", json=credentials()).json()
+    login = client.post("/api/auth/login", json=dict(credentials(), app=True)).json()
+    client.cookies.clear()  # the phone has no cookie jar, only the token
+    bearer = {"Authorization": "Bearer " + login.pop("token")}
+    assert login == actor and client.get("/api/auth/me", headers=bearer).json() == actor
+    read = client.post("/api/identify/markings", headers=bearer, data={"user_id": actor["user_id"]},
+                       files={"file": ("p.jpg", photo)})
+    assert read.json()["text"] == "6205-2RS1/C3"
+    assert client.post("/api/identify/markings", headers=bearer, data={"user_id": other["user_id"]},
+                       files={"file": ("p.jpg", photo)}).status_code == 403
+    assert client.post("/api/stock/register-photo", headers=bearer, data={"member_id": other["member_id"]},
+                       files={"file": ("r.png", page)}).status_code == 403
+    preview = client.post("/api/stock/register-photo", headers=bearer, files={"file": ("r.png", page)}).json()
+    assert preview["n_ok"] == 1
+    assert client.post(f"/api/stock/import/{preview['id']}/commit", headers=bearer).is_success
+    lines = client.get(f"/api/stock?member_id={actor['member_id']}", headers=bearer).json()["lines"]
+    assert [ln["qty"] for ln in lines] == [10]
+    for _ in range(30):
+        assert client.post("/api/identify/measure", headers=bearer, files={"file": ("m.jpg", b"x")}).is_success
+    assert client.post("/api/identify/measure", headers=bearer, files={"file": ("m.jpg", b"x")}).status_code == 429
+    assert client.post("/api/auth/logout", headers=bearer).is_success
+    assert client.get("/api/auth/me", headers=bearer).status_code == 401

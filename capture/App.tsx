@@ -5,7 +5,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import CaptureScreen from "./src/CaptureScreen";
 import Review from "./src/Review";
 import { C } from "./src/theme";
-import { flush, getJSON, Lang, loadSettings, Mode, readOutbox, saveSettings, Settings, t } from "./src/lib";
+import { AuthError, flush, getJSON, Lang, loadSettings, Mode, readOutbox, saveSettings, Settings, signIn, t } from "./src/lib";
 
 type Screen = { name: "setup" } | { name: "home" } | { name: "capture"; mode: Mode } | { name: "review"; mode: Mode; result: any } | { name: "stores" };
 
@@ -13,6 +13,17 @@ export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [screen, setScreen] = useState<Screen>({ name: "setup" });
   const [pending, setPending] = useState(0);
+  const [signedOut, setSignedOut] = useState(false);
+
+  // An expired session keeps the queued photos and the server address; only the token goes.
+  async function signOut() {
+    if (!settings) return;
+    const s = { ...settings, token: undefined };
+    await saveSettings(s);
+    setSettings(s);
+    setSignedOut(true);
+    setScreen({ name: "setup" });
+  }
 
   useEffect(() => {
     loadSettings().then((s) => {
@@ -26,8 +37,15 @@ export default function App() {
   // retry queued uploads every 10 s (CA-6)
   useEffect(() => {
     if (!settings) return;
+    if (screen.name === "setup") return;
     const tick = async () => {
-      const done = await flush(settings);
+      let done;
+      try {
+        done = await flush(settings);
+      } catch (e) {
+        if (e instanceof AuthError) signOut();
+        return;
+      }
       setPending((await readOutbox()).length);
       if (done.length && screen.name === "home") {
         const last = done[done.length - 1];
@@ -43,9 +61,11 @@ export default function App() {
     return (
       <Setup
         initial={settings}
+        signedOut={signedOut}
         onSave={async (s) => {
           await saveSettings(s);
           setSettings(s);
+          setSignedOut(false);
           setScreen({ name: "home" });
         }}
       />
@@ -58,6 +78,7 @@ export default function App() {
         settings={settings}
         onBack={() => setScreen({ name: "home" })}
         onDone={(result, mode) => setScreen({ name: "review", mode, result })}
+        onSignedOut={signOut}
       />
     );
   }
@@ -69,10 +90,11 @@ export default function App() {
         settings={settings}
         onRetake={() => setScreen({ name: "capture", mode: screen.mode })}
         onHome={() => setScreen({ name: "home" })}
+        onSignedOut={signOut}
       />
     );
   }
-  if (screen.name === "stores") return <Stores settings={settings} onBack={() => setScreen({ name: "home" })} />;
+  if (screen.name === "stores") return <Stores settings={settings} onBack={() => setScreen({ name: "home" })} onSignedOut={signOut} />;
 
   const L = settings.lang;
   return (
@@ -100,23 +122,42 @@ export default function App() {
   );
 }
 
-function Setup({ initial, onSave }: { initial: Settings | null; onSave: (s: Settings) => void }) {
-  const [server, setServer] = useState(initial?.server ?? "http://192.168.1.10:8765");
+function Setup({ initial, signedOut, onSave }: { initial: Settings | null; signedOut: boolean; onSave: (s: Settings) => void }) {
+  const [server, setServer] = useState(initial?.server ?? "http://127.0.0.1:8765");
   const [lang, setLang] = useState<Lang>(initial?.lang ?? "hi");
+  // null until the server answers: the accounts app asks for a sign-in, the local demo lists personas
+  const [demo, setDemo] = useState<boolean | null>(null);
   const [users, setUsers] = useState<any[]>([]);
-  const [err, setErr] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState<string | null>(signedOut ? t(lang, "signed_out") : null);
 
-  async function find() {
+  async function connect() {
+    setErr(null);
+    const base = server.trim().replace(/\/+$/, "");
+    setServer(base);
+    try {
+      const health = await getJSON({ server: base }, "/api/health");
+      setDemo(!!health.demo);
+      if (health.demo) setUsers((await getJSON({ server: base }, "/api/sim/personas")).filter((u: any) => u.member_id));
+    } catch (e: any) {
+      setErr(`Could not reach ${base} (${e.message}). With a USB cable, run: adb reverse tcp:PORT tcp:PORT`);
+    }
+  }
+
+  async function login() {
     setErr(null);
     try {
-      setUsers((await getJSON({ server }, "/api/sim/personas")).filter((u: any) => u.member_id));
+      const a = await signIn(server, email, password);
+      setPassword("");
+      onSave({ server, token: a.token, userId: a.user_id, memberId: a.member_id, name: `${a.name}, ${a.business}`, lang });
     } catch (e: any) {
-      setErr(`Could not reach ${server} (${e.message}). Same Wi-Fi as the laptop?`);
+      setErr(e.message);
     }
   }
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={styles.home}>
+    <ScrollView style={styles.wrap} contentContainerStyle={styles.home} keyboardShouldPersistTaps="handled">
       <Text style={styles.brand}>{t(lang, "setup_title")}</Text>
       <View style={styles.langRow}>
         {(["en", "hi", "mr"] as Lang[]).map((l) => (
@@ -126,34 +167,59 @@ function Setup({ initial, onSave }: { initial: Settings | null; onSave: (s: Sett
         ))}
       </View>
       <Text style={styles.soft}>{t(lang, "server")}</Text>
-      <TextInput style={styles.input} value={server} onChangeText={setServer} autoCapitalize="none" keyboardType="url" />
-      <Pressable style={styles.btn} onPress={find}>
-        <Text style={styles.btnText}>{t(lang, "load_users")}</Text>
-      </Pressable>
-      {err && <Text style={styles.err}>{err}</Text>}
-      {users.length > 0 && <Text style={styles.soft}>{t(lang, "who")}</Text>}
-      {users.map((u) => (
-        <Pressable
-          key={u.id}
-          style={styles.tile}
-          onPress={() => onSave({ server, userId: u.id, memberId: u.member_id, name: `${u.name}, ${u.member}`, lang })}
-        >
-          <Text style={styles.tileTitle}>{u.name}</Text>
-          <Text style={styles.soft}>{u.member}</Text>
+      <TextInput
+        style={styles.input}
+        value={server}
+        onChangeText={(v) => {
+          setServer(v);
+          setDemo(null);
+        }}
+        autoCapitalize="none"
+        keyboardType="url"
+      />
+      {demo === null && (
+        <Pressable style={styles.btn} onPress={connect}>
+          <Text style={styles.btnText}>{t(lang, "connect")}</Text>
         </Pressable>
-      ))}
+      )}
+      {err && <Text style={styles.err}>{err}</Text>}
+      {demo === false && (
+        <>
+          <Text style={styles.soft}>{t(lang, "email")}</Text>
+          <TextInput style={styles.input} value={email} onChangeText={setEmail} autoCapitalize="none"
+            autoComplete="email" keyboardType="email-address" />
+          <Text style={styles.soft}>{t(lang, "passphrase")}</Text>
+          <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry
+            autoCapitalize="none" autoComplete="current-password" onSubmitEditing={login} />
+          <Pressable style={styles.btn} onPress={login}>
+            <Text style={styles.btnText}>{t(lang, "sign_in")}</Text>
+          </Pressable>
+        </>
+      )}
+      {demo && users.length > 0 && <Text style={styles.soft}>{t(lang, "who")}</Text>}
+      {demo &&
+        users.map((u) => (
+          <Pressable
+            key={u.id}
+            style={styles.tile}
+            onPress={() => onSave({ server, userId: u.id, memberId: u.member_id, name: `${u.name}, ${u.member}`, lang })}
+          >
+            <Text style={styles.tileTitle}>{u.name}</Text>
+            <Text style={styles.soft}>{u.member}</Text>
+          </Pressable>
+        ))}
     </ScrollView>
   );
 }
 
-function Stores({ settings, onBack }: { settings: Settings; onBack: () => void }) {
+function Stores({ settings, onBack, onSignedOut }: { settings: Settings; onBack: () => void; onSignedOut: () => void }) {
   const L = settings.lang;
   const [q, setQ] = useState("");
   const [lines, setLines] = useState<any[]>([]);
   useEffect(() => {
     getJSON(settings, `/api/stock?member_id=${settings.memberId}&lang=${L}&q=${encodeURIComponent(q)}`)
       .then((r) => setLines(r.lines))
-      .catch(() => setLines([]));
+      .catch((e) => (e instanceof AuthError ? onSignedOut() : setLines([])));
   }, [q]);
   return (
     <View style={[styles.wrap, { paddingTop: 44 }]}>

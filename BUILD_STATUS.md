@@ -6,6 +6,7 @@ For the current accounts service and its limitations, see [README.md](README.md)
 17 Dec: three-phone demo back behind `JODGATI_DEMO=1` (`./run-demo.sh`): no logins, localhost only, separate `jodgati-sim.db`. Seed phone numbers changed to undialable `+91 00000 ...`.
 17 Dec: network map moved from Google Static Maps to a static OpenStreetMap picture with browser-drawn markers (`scripts/osm_basemap.py`). No key, no runtime map calls.
 17 Dec: dashboard redesigned (square sheet, muted palette validated for colour blindness): weekly outcomes chart with hover and table view, fill rate by family, greyscale OSM map of members per area, area table, unmet demand, empty states and plurals.
+18 Dec: Capture app fixed for the accounts service (it got 401 then 403). It signs in with email and passphrase and sends the session as a bearer token. Markings, measure and register-photo routes now run in the accounts app, bound to the signed-in user, with role checks and a rate limit. An expired session keeps queued photos. The "Ask nearby" chat hand-off shows only in the demo.
 
 Updated with every commit. IDs refer to the SRS (kept outside this repo). Plan: `BUILD_PLAN.md`.
 
@@ -66,7 +67,7 @@ Legend: DONE (verified), WIP, TODO, CUT.
 - Web dev: `cd web && npm install && npm run dev` (proxies /api to 8765), or `npm run build` to serve from the server at http://localhost:8765
 
 ## Open items
-- Run the Capture app in Expo Go on a real Android phone (same Wi-Fi, server started with `--host 0.0.0.0`).
+- Run the Capture app in Expo Go on a real Android phone over USB (`adb reverse tcp:8765 tcp:8765`, server address `http://127.0.0.1:8765`). Not yet done on a device.
 - APK: an http server address needs cleartext traffic allowed in a release build (expo-build-properties); Expo Go is fine as is.
 - VR-3: print `demo/measuring-card.png` at actual size (check the 100 mm bar), photograph 10 to 15 real bearings from about 30 cm, 3 shots each, and record mean/max ID and OD error. Quote only those numbers.
 - Replace `demo/demo-register.jpg` with a real register photo (written consent), then run it once online to record a fixture.

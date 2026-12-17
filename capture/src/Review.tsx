@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { C } from "./theme";
-import { Mode, postJSON, Settings, t } from "./lib";
+import { AuthError, Mode, postJSON, Settings, t } from "./lib";
 
 export default function Review({
   mode,
@@ -11,25 +11,47 @@ export default function Review({
   settings,
   onRetake,
   onHome,
+  onSignedOut,
 }: {
   mode: Mode;
   result: any;
   settings: Settings;
   onRetake: () => void;
   onHome: () => void;
+  onSignedOut: () => void;
 }) {
   const L = settings.lang;
   const [note, setNote] = useState<string | null>(null);
+  // The chat hand-off exists only in the local demo; the accounts app takes requests on its website.
+  const demo = !settings.token;
+
+  async function call(path: string, body?: any) {
+    try {
+      return await postJSON(settings, path, body);
+    } catch (e) {
+      if (e instanceof AuthError) onSignedOut();
+      else setNote(t(L, "server_error"));
+      return null;
+    }
+  }
 
   async function toChat(text: string) {
-    await postJSON(settings, `/api/sim/${settings.userId}/send`, { text });
-    setNote(t(L, "sent_to_chat"));
+    if (await call(`/api/sim/${settings.userId}/send`, { text })) setNote(t(L, "sent_to_chat"));
   }
 
   async function saveRows() {
-    const r = await postJSON(settings, `/api/stock/import/${result.id}/commit`);
-    setNote(`${r.saved} OK, ${r.review} ${t(L, "needs_review")}`);
+    const r = await call(`/api/stock/import/${result.id}/commit`);
+    if (r) setNote(`${r.saved} OK, ${r.review} ${t(L, "needs_review")}`);
   }
+
+  const ask = (text: string) =>
+    demo ? (
+      <Pressable style={styles.btn} onPress={() => toChat(text)}>
+        <Text style={styles.btnText}>{t(L, "ask_nearby")}</Text>
+      </Pressable>
+    ) : (
+      <Text style={styles.soft}>{t(L, "use_on_web")}</Text>
+    );
 
   let body: any = null;
   if (mode === "measure") {
@@ -49,11 +71,7 @@ export default function Review({
             </View>
           ))}
           <Text style={styles.soft}>{t(L, "width_note")}</Text>
-          {result.candidates?.length > 0 && (
-            <Pressable style={styles.btn} onPress={() => toChat(`bearing id ${result.id_mm} od ${result.od_mm}`)}>
-              <Text style={styles.btnText}>{t(L, "ask_nearby")}</Text>
-            </Pressable>
-          )}
+          {result.candidates?.length > 0 && ask(`bearing id ${result.id_mm} od ${result.od_mm}`)}
         </>
       );
     }
@@ -63,7 +81,7 @@ export default function Review({
       <Text style={styles.alarm}>{t(L, "unreadable")}</Text>
     ) : (
       <>
-        <Text style={styles.label}>{t(L, "read_as")}: "{result.text}"</Text>
+        <Text style={styles.label}>{t(L, "read_as")}: {`"${result.text}"`}</Text>
         <View style={styles.card}>
           <Text style={styles.part}>{c.label}</Text>
           {c.notes_text.map((n: string) => (
@@ -72,9 +90,7 @@ export default function Review({
             </Text>
           ))}
         </View>
-        <Pressable style={styles.btn} onPress={() => toChat(result.text)}>
-          <Text style={styles.btnText}>{t(L, "ask_nearby")}</Text>
-        </Pressable>
+        {ask(result.text)}
       </>
     );
   } else {
