@@ -1,5 +1,7 @@
 # Build status
 
+For the current accounts service and its limitations, see [README.md](README.md). The historical milestones below describe the earlier prototype.
+
 Updated with every commit. IDs refer to the SRS (kept outside this repo). Plan: `BUILD_PLAN.md`.
 
 Legend: DONE (verified), WIP, TODO, CUT.

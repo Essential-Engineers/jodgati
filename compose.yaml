@@ -1,0 +1,19 @@
+services:
+  jodgati:
+    build: .
+    image: jodgati-accounts:local
+    ports:
+      - "127.0.0.1:8765:8765"
+    env_file:
+      - path: ./server/.env
+        required: false
+    volumes:
+      - accounts:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", ".venv/bin/python", "-c", "import os,urllib.request as u; host=u.urlsplit(os.getenv('APP_ORIGIN') or 'http://127.0.0.1:8765').netloc; u.urlopen(u.Request('http://127.0.0.1:8765/api/health',headers={'Host':host}),timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  accounts:

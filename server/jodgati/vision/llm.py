@@ -103,7 +103,7 @@ def _prepare(data: bytes, path: str) -> tuple[str, str]:
 
 
 def _live_allowed() -> bool:
-    if os.environ.get("JODGATI_FIXTURES_ONLY") == "1":
+    if os.getenv("AI_MODE", "replay") == "replay" or os.getenv("JODGATI_FIXTURES_ONLY") == "1":
         return False
     return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
                 or os.environ.get("ANTHROPIC_PROFILE"))

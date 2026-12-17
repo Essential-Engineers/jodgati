@@ -421,7 +421,7 @@ def _on_photo(s: Session, user: User, msg: dict) -> None:
         ident.urgency = ident.urgency or cap.urgency
     c = ident.candidates[0]
     _confirm(s, user, c.spec_id, [n.as_dict() for n in c.notes],
-             {"raw": None, "qty": ident.qty, "urgency": ident.urgency, "source": "photo"})
+             {"raw": text, "qty": ident.qty, "urgency": ident.urgency, "source": "photo"})
 
 
 def _echo_stock(s: Session, user: User, rows: list[dict]) -> None:

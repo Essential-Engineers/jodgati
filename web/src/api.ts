@@ -1,6 +1,18 @@
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+async function failure(response: Response) {
+  if (response.status === 401 && !/[/]auth[/](me|login)$/.test(response.url)) {
+    window.dispatchEvent(new Event("expired"));
+  }
+  const body = await response.json().catch(() => ({}));
+  throw new ApiError(response.status, typeof body.detail === "string" ? body.detail : "Check your entries and try again.");
+}
+
 export async function get<T = any>(path: string): Promise<T> {
   const r = await fetch(path);
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  if (!r.ok) await failure(r);
   return r.json();
 }
 
@@ -10,13 +22,13 @@ export async function post<T = any>(path: string, body?: any): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  if (!r.ok) await failure(r);
   return r.json();
 }
 
 export async function postForm<T = any>(path: string, form: FormData): Promise<T> {
   const r = await fetch(path, { method: "POST", body: form });
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  if (!r.ok) await failure(r);
   return r.json();
 }
 
@@ -26,7 +38,7 @@ export async function patch<T = any>(path: string, body: any): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  if (!r.ok) await failure(r);
   return r.json();
 }
 

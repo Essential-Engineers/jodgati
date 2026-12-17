@@ -10,19 +10,21 @@ import statistics
 import threading
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import APIRouter, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import JSONResponse
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from ..convo.engine import handle
-from ..convo.render import part_label, reason_text, tier_label
+from ..convo.render import part_label, reason_text
 from ..core import clock, flow
 from ..core.events import log
-from ..core.matching import find_matches
-from ..core.models import (DATA_DIR, Broadcast, Capture, Deal, Event, HandoffTask, Member, Outbox, Request,
+from ..core import reservations
+from ..ident.evidence import assess
+from . import access, network
+from ..core.models import (DATABASE_URL, DATA_DIR, Account, Broadcast, Capture, Deal, Event, HandoffTask, Member, Outbox, Request,
                            ReviewItem, SessionLocal, Stock, StockImport, Unmet, User, init_db)
 from ..ident.engine import identify
 from ..ident.parsers import snap_bearing
@@ -66,34 +68,38 @@ def _tick():
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
+    origin = os.getenv("APP_ORIGIN", "")
+    if origin and not origin.startswith("https://"):
+        raise RuntimeError("Use the public HTTPS origin, or leave APP_ORIGIN empty for localhost.")
+    if "jodgati-demo" in DATABASE_URL:
+        raise RuntimeError("Use a dedicated accounts database.")
+    clock.reset()
     init_db()
     with db() as s:
-        if s.scalar(select(func.count(Member.id))) == 0:
-            from ..seed import seed
-
-            seed()
+        if s.scalar(select(User.id).where(User.channel != "web").limit(1)) is not None:
+            raise RuntimeError("Start with a clean accounts database.")
     task = asyncio.create_task(_scheduler())
     try:
-        from ..adapters import telegram
-
-        await telegram.start_if_configured()
-    except Exception as e:
-        print("telegram adapter not started:", e)
-    yield
-    task.cancel()
-    try:
-        from ..adapters import telegram
-
-        await telegram.stop()
-    except Exception:
-        pass
+        yield
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
 
-app = FastAPI(title="Jodgati", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app = FastAPI(title="Jodgati", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+access.install(app)
+app.include_router(network.router)
+legacy = APIRouter()
+
+
+@app.exception_handler(flow.FlowError)
+async def conflict(request, exc):
+    return JSONResponse({"detail": exc.code}, status_code=409)
 
 
 def _user(s, user_id: int) -> User:
+    access.check_user(user_id)
     u = s.get(User, user_id)
     if u is None:
         raise HTTPException(404, "user not found")
@@ -108,35 +114,54 @@ def _ob(o: Outbox) -> dict:
 # ------------------------------------------------------------------ health, admin, clock
 
 
+@legacy.get("/api/sample/{name}")
+def sample(name: str):
+    names = {"markings.jpg": "demo-markings.jpg", "register.png": "register.png",
+             "stock.csv": "stock.csv", "stock.xlsx": "stock.xlsx"}
+    if name not in names:
+        raise HTTPException(404)
+    return FileResponse(Path(__file__).resolve().parents[3] / "demo" / names[name])
+
+
 @app.get("/api/health")
 def health():
-    return {"ok": True, "clock": clock.state()}
+    return {"ok": True}
 
 
-@app.post("/api/admin/seed")
+@app.get("/api/time")
+def server_time():
+    return {"now": clock.now()}
+
+
+@legacy.post("/api/admin/seed")
 def admin_seed():
     with _db_lock:
         from ..seed import seed
 
+        _IMPORT_TABLES.clear()
         return seed()
 
 
 class ClockIn(BaseModel):
-    advance_min: float | None = None
-    speed: float | None = None
+    advance_min: float | None = Field(None, ge=0, le=1440)
+    speed: float | None = Field(None, ge=0, le=60)
     jump: str | None = None  # "work" (11:00 on a working day) | "sunday_night" (Sun 22:00 IST)
     tick: bool = True
 
 
-@app.get("/api/admin/clock")
+@legacy.get("/api/admin/clock")
 def get_clock():
     return clock.state()
 
 
-@app.post("/api/admin/clock")
+@legacy.post("/api/admin/clock")
 def set_clock(body: ClockIn):
     if body.jump == "work":
-        clock.set_to(clock.working_morning())
+        target = clock.working_morning()
+        if target < clock.now():
+            import datetime as dt
+            target = clock.working_morning(target + dt.timedelta(days=1))
+        clock.set_to(target)
     elif body.jump == "sunday_night":
         clock.set_to(clock.next_sunday_night())
     if body.advance_min:
@@ -151,7 +176,7 @@ def set_clock(body: ClockIn):
 # ------------------------------------------------------------------ simulator (channel = web)
 
 
-@app.get("/api/sim/personas")
+@legacy.get("/api/sim/personas")
 def personas():
     with db() as s:
         out = []
@@ -168,7 +193,7 @@ class SimIn(BaseModel):
     data: str | None = None
 
 
-@app.post("/api/sim/{user_id}/send")
+@legacy.post("/api/sim/{user_id}/send")
 def sim_send(user_id: int, body: SimIn):
     with db() as s:
         u = _user(s, user_id)
@@ -177,9 +202,9 @@ def sim_send(user_id: int, body: SimIn):
     return {"ok": True}
 
 
-@app.post("/api/sim/{user_id}/photo")
+@legacy.post("/api/sim/{user_id}/photo")
 async def sim_photo(user_id: int, file: UploadFile = File(...), caption: str = Form("")):
-    data = await file.read()
+    data = await _upload(file)
     path = _save_upload(file.filename or "photo.jpg", data)
     await _prefetch_vision("markings", path)
     with db() as s:
@@ -189,7 +214,7 @@ async def sim_photo(user_id: int, file: UploadFile = File(...), caption: str = F
     return {"ok": True}
 
 
-@app.get("/api/sim/{user_id}/messages")
+@legacy.get("/api/sim/{user_id}/messages")
 def sim_messages(user_id: int, after: int = 0):
     with db() as s:
         u = _user(s, user_id)
@@ -220,7 +245,7 @@ class LangIn(BaseModel):
     lang: str
 
 
-@app.post("/api/users/{user_id}/lang")
+@legacy.post("/api/users/{user_id}/lang")
 def set_lang(user_id: int, body: LangIn):
     with db() as s:
         u = _user(s, user_id)
@@ -233,7 +258,7 @@ def set_lang(user_id: int, body: LangIn):
 
 
 class TextIn(BaseModel):
-    text: str
+    text: str = Field(max_length=300)
     lang: str = "en"
 
 
@@ -246,16 +271,13 @@ def _ident_out(res: dict, lang: str) -> dict:
 
 @app.post("/api/identify/text")
 def identify_text(body: TextIn):
-    from ..convo.engine import _aliases
-
-    with db() as s:
-        return _ident_out(identify(body.text, _aliases(s)).as_dict(), body.lang)
+    return _ident_out(identify(body.text).as_dict(), body.lang)
 
 
 class VernierIn(BaseModel):
-    id: float
-    od: float
-    w: float | None = None
+    id: float = Field(gt=0, le=3000)
+    od: float = Field(gt=0, le=3000)
+    w: float | None = Field(None, gt=0, le=3000)
     seal: str | None = None
     lang: str = "en"
 
@@ -276,6 +298,13 @@ async def _prefetch_vision(task: str, path: Path) -> None:
     await asyncio.to_thread(llm.run, task, str(path))
 
 
+async def _upload(file):
+    data = await file.read(5_000_001)
+    if len(data) > 5_000_000:
+        raise HTTPException(413, "File exceeds 5 MB")
+    return data
+
+
 def _save_upload(name: str, data: bytes) -> Path:
     h = hashlib.sha256(data).hexdigest()
     ext = Path(name).suffix.lower() or ".bin"
@@ -284,12 +313,15 @@ def _save_upload(name: str, data: bytes) -> Path:
     return path
 
 
-@app.post("/api/identify/markings")
+@legacy.post("/api/identify/markings")
 async def identify_markings(file: UploadFile = File(...), user_id: int = Form(0), lang: str = Form("en")):
-    from ..vision import markings
+    from ..vision import llm, markings
+    if user_id:
+        access.check_user(user_id)
 
-    data = await file.read()
+    data = await _upload(file)
     path = _save_upload(file.filename or "photo.jpg", data)
+    recorded = llm.fixture_path("markings", data).exists()
     await _prefetch_vision("markings", path)
     with db() as s:
         u = s.get(User, user_id) if user_id else None
@@ -305,15 +337,15 @@ async def identify_markings(file: UploadFile = File(...), user_id: int = Form(0)
         cap.status, cap.result = "read", {"text": text, "candidates": [c["spec_id"] for c in out["candidates"]]}
         s.add(cap)
         s.flush()
-        return {"text": text, "result": out, "capture_id": cap.id}
+        return {"text": text, "result": out, "recorded": recorded, "capture_id": cap.id}
 
 
-@app.post("/api/identify/measure")
+@legacy.post("/api/identify/measure")
 async def identify_measure(file: UploadFile = File(...), user_id: int = Form(0), lang: str = Form("en"),
                            seal: str = Form("")):
     from ..measure import measure as M
 
-    data = await file.read()
+    data = await _upload(file)
     path = _save_upload(file.filename or "measure.jpg", data)
     res = M.measure_photo(str(path))
     with db() as s:
@@ -328,7 +360,7 @@ async def identify_measure(file: UploadFile = File(...), user_id: int = Form(0),
     return res
 
 
-@app.get("/api/card.png")
+@legacy.get("/api/card.png")
 def card_png():
     import cv2
     from fastapi.responses import Response
@@ -346,12 +378,12 @@ def card_png():
 def _stock_out(s, ln: Stock, lang: str = "en") -> dict:
     days = int((clock.now() - ln.last_confirmed_at).total_seconds() // 86400)
     return {"id": ln.id, "spec_id": ln.spec_id, "label": part_label(lang, ln.spec_id), "family": ln.family,
-            "qty": ln.qty, "minimum_keep": ln.minimum_keep, "location": ln.location, "source": ln.source,
+            "qty": ln.qty, "reserved_qty": ln.reserved_qty, "minimum_keep": ln.minimum_keep, "location": ln.location, "source": ln.source,
             "raw_texts": ln.raw_texts, "days_since": days, "stale": days > 90,
             "last_confirmed_at": ln.last_confirmed_at.isoformat()}
 
 
-@app.get("/api/members")
+@legacy.get("/api/members")
 def members():
     with db() as s:
         out = []
@@ -360,24 +392,86 @@ def members():
             out.append({"id": m.id, "name": m.name, "type": m.type, "area": m.area, "lat": m.lat, "lon": m.lon,
                         "vouched": bool(m.vouched_by), "trust": m.trust, "stock_lines": n,
                         "categories": m.categories, "rs_per_hour": m.rs_per_hour})
+        if access._actor.get():
+            return [{k: x[k] for k in ("id", "type", "lat", "lon", "vouched")} for x in out]
         return out
 
 
+class PickupIn(BaseModel):
+    pickup: str = Field(min_length=5, max_length=80)
+    phone: str = Field(pattern=r"^\+?[0-9]{10,15}$")
+    prep_min: int = Field(strict=True, ge=1, le=240)
+    always_open: bool = False
+
+
+@app.post("/api/account/pickup")
+def pickup(body: PickupIn):
+    actor = access._actor.get()
+    address = " ".join(body.pickup.split())
+    if len(address) < 5:
+        raise HTTPException(422, "Enter a pickup address.")
+    with db() as s:
+        m = s.get(Member, actor["member_id"])
+        if (m.phone, m.contact_name) != (body.phone, address):
+            if s.scalar(select(Deal.id).filter_by(holder_member_id=m.id, status="ACCEPTED")):
+                raise HTTPException(409, "Complete active pickups before changing contact details.")
+            m.vouched_by = None
+            m.phone, m.contact_name = body.phone, address
+            log(s, "member", m.id, "REVIEW_REQUESTED")
+        m.prep_min, m.is_24x7 = body.prep_min, body.always_open
+        return access.accounts.describe(s, s.get(Account, actor["user_id"]))
+
+
+@app.get("/api/approvals")
+def approvals():
+    with db() as s:
+        rows = s.execute(select(Member, Account).join(User, User.member_id == Member.id)
+                         .join(Account, Account.user_id == User.id).where(
+                             Member.vouched_by.is_(None), Member.phone.is_not(None),
+                             Member.id != access._actor.get()["member_id"], Account.disabled.is_(False)))
+        return [{"id": m.id, "business": m.name, "area": m.area, "email": a.email,
+                 "phone": m.phone, "pickup": m.contact_name} for m, a in rows]
+
+
+class Approval(BaseModel):
+    pickup: str
+    phone: str
+
+
 @app.post("/api/members/{member_id}/vouch")
-def vouch(member_id: int):
-    """ON-3: association admin vouches a member: badge and starting trust 0.8."""
+def vouch(member_id: int, body: Approval):
+    actor = access._actor.get()
+    if actor["member_id"] == member_id:
+        raise HTTPException(403, "A different reviewer must approve your business.")
     with db() as s:
         m = s.get(Member, member_id)
-        if m is None:
-            raise HTTPException(404)
+        if not m or not m.phone or (m.phone, m.contact_name) != (body.phone, body.pickup):
+            raise HTTPException(409, "Refresh the list and verify the current pickup details.")
         if not m.vouched_by:
-            m.vouched_by, m.trust = "Cluster association", max(m.trust, 0.8)
-            log(s, "member", m.id, "VOUCHED")
-        return {"id": m.id, "vouched": True, "trust": m.trust}
+            m.vouched_by, m.trust = f"reviewer:{actor['user_id']}", max(m.trust, 0.8)
+            log(s, "member", m.id, "VOUCHED", reviewer=actor["user_id"])
+        return {"id": m.id, "vouched": True}
+
+
+class StockEntry(BaseModel):
+    marking: str = Field(min_length=1, max_length=100)
+    qty: int = Field(strict=True, ge=1, le=1000000)
+
+
+@app.post("/api/stock")
+def set_quantity(body: StockEntry):
+    row = intake.parse_row(body.marking.strip(), body.qty)
+    tier, reason = assess(body.marking, body.marking)
+    if tier != "EXACT" or row["status"] != "ok" or not row["spec_id"].startswith("BRG-DGBB:"):
+        raise HTTPException(422, reason if tier != "EXACT" else "Check the complete bearing designation.")
+    with db() as s:
+        member = s.get(Member, access._actor.get()["member_id"])
+        return intake.commit_rows(s, member, [row], "web")
 
 
 @app.get("/api/stock")
 def list_stock(member_id: int, lang: str = "en", q: str = "", family: str = ""):
+    access.check_member(member_id)
     with db() as s:
         stmt = select(Stock).where(Stock.member_id == member_id)
         if family:
@@ -394,8 +488,8 @@ def list_stock(member_id: int, lang: str = "en", q: str = "", family: str = ""):
 
 
 class StockPatch(BaseModel):
-    qty: int | None = None
-    minimum_keep: int | None = None
+    qty: int | None = Field(None, strict=True, ge=0, le=1000000)
+    minimum_keep: int | None = Field(None, strict=True, ge=0, le=1000000)
     confirm: bool = False
 
 
@@ -405,10 +499,13 @@ def patch_stock(stock_id: int, body: StockPatch):
         ln = s.get(Stock, stock_id)
         if ln is None:
             raise HTTPException(404)
+        access.check_member(ln.member_id)
         if body.qty is not None:
             ln.qty = max(0, body.qty)
         if body.minimum_keep is not None:
             ln.minimum_keep = max(0, body.minimum_keep)
+        if ln.qty < ln.minimum_keep + ln.reserved_qty:
+            raise HTTPException(409, "Quantity must cover the minimum and all reservations")
         if body.confirm or body.qty is not None:
             ln.last_confirmed_at = clock.now()
         return _stock_out(s, ln)
@@ -421,6 +518,7 @@ class ConfirmIn(BaseModel):
 
 @app.post("/api/stock/confirm")
 def confirm_stock(body: ConfirmIn):
+    access.check_member(body.member_id)
     with db() as s:
         stmt = select(Stock).where(Stock.member_id == body.member_id)
         if body.ids:
@@ -439,7 +537,7 @@ class ChatStockIn(BaseModel):
     commit: bool = False
 
 
-@app.post("/api/stock/chat")
+@legacy.post("/api/stock/chat")
 def stock_chat(body: ChatStockIn):
     from ..convo.engine import _aliases
 
@@ -451,23 +549,35 @@ def stock_chat(body: ChatStockIn):
         return {"rows": rows, "committed": res}
 
 
+def _revisions(s, member_id):
+    return {str(line.id): line.revision for line in s.scalars(select(Stock).filter_by(member_id=member_id))}
+
+
 @app.post("/api/stock/import")
 async def stock_import(member_id: int = Form(...), file: UploadFile = File(...)):
-    data = await file.read()
-    from ..convo.engine import _aliases
+    access.check_member(member_id)
+    if Path(file.filename or "").suffix.lower() not in (".xlsx", ".csv"):
+        raise HTTPException(400, "Choose a CSV or XLSX file")
+    data = await _upload(file)
 
     try:
         table = intake.read_table(file.filename or "upload.csv", data)
-    except Exception as e:
-        raise HTTPException(400, f"could not read file: {e}")
+    except Exception:
+        raise HTTPException(400, "Check the spreadsheet format and size.") from None
+    if not table or len(table) > 2001:
+        raise HTTPException(400, "Choose a sheet with 1–2000 rows")
     mapping = intake.guess_mapping(table)
+    if len(table) - mapping["header_row"] - 1 > 2000:
+        raise HTTPException(400, "At most 2000 data rows")
     with db() as s:
-        rows = intake.rows_from_table(table, mapping, _aliases(s))
-        imp = StockImport(member_id=member_id, filename=file.filename or "upload", mapping=mapping, rows=rows,
+        rows = intake.rows_from_table(table, mapping)
+        imp = StockImport(member_id=member_id, revisions=_revisions(s, member_id), filename=file.filename or "upload", mapping=mapping, rows=rows,
                           created_at=clock.now())
         s.add(imp)
         s.flush()
         imp_id = imp.id
+    if len(_IMPORT_TABLES) >= 16:
+        _IMPORT_TABLES.pop(next(iter(_IMPORT_TABLES)), None)
     _IMPORT_TABLES[imp_id] = table
     return {"id": imp_id, "mapping": mapping, "rows": rows, "n_ok": sum(r["status"] == "ok" for r in rows),
             "n_review": sum(r["status"] != "ok" for r in rows), "preview_header": table[:3]}
@@ -483,16 +593,21 @@ class RemapIn(BaseModel):
 
 @app.post("/api/stock/import/{imp_id}/remap")
 def stock_remap(imp_id: int, body: RemapIn):
-    from ..convo.engine import _aliases
-
     table = _IMPORT_TABLES.get(imp_id)
     if table is None:
         raise HTTPException(404, "upload expired, please upload again")
     with db() as s:
         imp = s.get(StockImport, imp_id)
+        if not imp or imp.status != "preview":
+            raise HTTPException(409, "Preview expired")
+        access.check_member(imp.member_id)
+        if len(table) - body.header_row - 1 > 2000 or not -1 <= body.header_row < len(table) or any(
+            i is not None and not 0 <= i < max(map(len, table)) for i in body.columns.values()
+        ):
+            raise HTTPException(400, "Invalid column mapping")
         mapping = {"columns": body.columns, "header_row": body.header_row, "header": imp.mapping.get("header", [])}
         imp.mapping = mapping
-        imp.rows = intake.rows_from_table(table, mapping, _aliases(s))
+        imp.rows = intake.rows_from_table(table, mapping)
         return {"id": imp.id, "mapping": mapping, "rows": imp.rows}
 
 
@@ -502,27 +617,34 @@ def stock_commit(imp_id: int):
         imp = s.get(StockImport, imp_id)
         if imp is None or imp.status != "preview":
             raise HTTPException(409, "already committed or missing")
-        res = intake.commit_rows(s, s.get(Member, imp.member_id), imp.rows, "excel")
+        access.check_member(imp.member_id)
+        if _revisions(s, imp.member_id) != imp.revisions:
+            raise HTTPException(409, "Stock changed. Upload again for a fresh preview.")
+        source = imp.mapping.get("source", "excel")
+        res = intake.commit_rows(s, s.get(Member, imp.member_id), imp.rows, source)
+        _IMPORT_TABLES.pop(imp_id, None)
         imp.status = "committed"
         return res
 
 
-@app.post("/api/stock/register-photo")
+@legacy.post("/api/stock/register-photo")
 async def register_photo(member_id: int = Form(...), file: UploadFile = File(...)):
-    from ..vision import register
+    access.check_member(member_id)
+    from ..vision import llm, register
 
-    data = await file.read()
+    data = await _upload(file)
     path = _save_upload(file.filename or "register.jpg", data)
+    recorded = llm.fixture_path("register", data).exists()
     await _prefetch_vision("register", path)
     with db() as s:
         rows = register.extract_rows(s, str(path))
         if rows is None:
             return {"rows": None, "error": "unreadable"}
-        imp = StockImport(member_id=member_id, filename=path.name, mapping={"source": "photo"}, rows=rows,
+        imp = StockImport(member_id=member_id, revisions=_revisions(s, member_id), filename=path.name, mapping={"source": "photo"}, rows=rows,
                           created_at=clock.now())
         s.add(imp)
         s.flush()
-        return {"id": imp.id, "rows": rows, "n_ok": sum(r["status"] == "ok" for r in rows),
+        return {"id": imp.id, "rows": rows, "recorded": recorded, "n_ok": sum(r["status"] == "ok" for r in rows),
                 "n_review": sum(r["status"] != "ok" for r in rows)}
 
 
@@ -535,6 +657,8 @@ class FixIn(BaseModel):
 def review_fix(item_id: int, body: FixIn):
     with db() as s:
         item = s.get(ReviewItem, item_id)
+        if item:
+            access.check_member(item.member_id)
         if item is None:
             raise HTTPException(404)
         return intake.fix_review_item(s, item, body.text, body.qty)
@@ -544,6 +668,8 @@ def review_fix(item_id: int, body: FixIn):
 def review_drop(item_id: int):
     with db() as s:
         item = s.get(ReviewItem, item_id)
+        if item:
+            access.check_member(item.member_id)
         if item is None:
             raise HTTPException(404)
         item.status = "dropped"
@@ -555,35 +681,124 @@ def review_drop(item_id: int):
 
 class RequestIn(BaseModel):
     user_id: int
-    spec_id: str
-    qty: int = 1
+    marking: str = Field(min_length=1, max_length=100)
+    budget_min: int = Field(60, strict=True, gt=0, le=1440)
+    baseline_hours: float = Field(24, gt=0, le=720)
+    hourly_rate: int = Field(20000, strict=True, ge=0, le=10000000)
+    qty: int = Field(1, strict=True, gt=0, le=1000000)
     urgency: str = "line_down"
-    note: str | None = None
+    note: str | None = Field(None, max_length=500)
 
 
 @app.post("/api/requests")
 def create_request(body: RequestIn):
     with db() as s:
         u = _user(s, body.user_id)
-        try:
-            Spec.parse(body.spec_id)
-        except ValueError:
-            raise HTTPException(400, "bad spec_id")
-        r = flow.create_request(s, u, body.spec_id, body.qty, body.urgency, note=body.note)
-        return {"id": r.id, "status": r.status}
+        result = identify(body.marking)
+        tier, reason = assess(body.marking, body.marking)
+        if not result.ok or tier != "EXACT" or result.best.family != "BRG-DGBB":
+            raise HTTPException(422, reason if tier != "EXACT" else "Check the complete bearing designation")
+        if body.urgency not in ("line_down", "planned", "24h"):
+            raise HTTPException(422, "Invalid urgency")
+        r = flow.create_request(s, u, result.best.spec_id, body.qty, body.urgency, note=body.note,
+                                raw_text=body.marking, budget_min=body.budget_min, draft=True,
+                                baseline_days=body.baseline_hours / 24, hourly_rate=body.hourly_rate)
+        return {"id": r.id, "status": r.status, "evidence": reason}
+
+
+def _owned(s, req_id):
+    req = s.get(Request, req_id)
+    if not req:
+        raise HTTPException(404)
+    access.check_user(req.requester_user_id)
+    return req
+
+
+@app.post("/api/requests/{req_id}/confirm")
+def confirm_request(req_id: int):
+    with db() as s:
+        r = _owned(s, req_id)
+        flow.start_broadcast(s, r)
+        return {"id": r.id, "deadline": r.needed_by_at}
+
+
+@app.get("/api/requests/{req_id}/offers")
+def get_offers(req_id: int):
+    with db() as s:
+        return reservations.offers(s, _owned(s, req_id), clock.now())
+
+
+class AcceptIn(BaseModel):
+    offer_id: int
+    acknowledge: bool = False
+
+
+@app.post("/api/requests/{req_id}/accept")
+def accept(req_id: int, body: AcceptIn):
+    with db() as s:
+        r = _owned(s, req_id)
+        deal = s.scalar(select(Deal).filter_by(request_id=r.id, broadcast_id=body.offer_id, status="PROPOSED"))
+        if not deal:
+            raise HTTPException(409, "Offer no longer available")
+        codes = []
+        flow.respond_offer(s, deal.id, _user(s, r.requester_user_id), True, body.acknowledge, codes)
+        return {"deal_id": deal.id, "code": codes[0], "expires": deal.expires_at}
+
+
+class StepIn(BaseModel):
+    user_id: int
+    code: str = Field("", max_length=6)
+
+
+@app.post("/api/deals/{deal_id}/{step}")
+def handoff(deal_id: int, step: str, body: StepIn):
+    with db() as s:
+        user = _user(s, body.user_id)
+        deal = s.get(Deal, deal_id)
+        if not deal:
+            raise HTTPException(404)
+        if step == "regenerate":
+            return {"code": reservations.regenerate(s, deal, user)}
+        result = flow.handoff(s, deal_id, user, step, body.code)
+    if result == "invalid":
+        raise HTTPException(409, "Invalid or expired pickup code")
+    return {"outcome": result}
+
+
+@app.get("/api/inbox")
+def inbox(user_id: int):
+    with db() as s:
+        user = _user(s, user_id)
+        rows = []
+        for b in s.scalars(select(Broadcast).filter_by(member_id=user.member_id).order_by(Broadcast.id.desc())):
+            req = s.get(Request, b.request_id)
+            if req.status in flow.ACTIVE and not b.reply and req.needed_by_at > clock.now():
+                rows.append({"request_id": req.id, "id": b.id, "part": req.raw_text, "qty": req.qty,
+                             "area": s.get(Member, req.requester_member_id).area, "wave": b.wave})
+        holds = s.scalars(select(Deal).filter_by(holder_member_id=user.member_id, status="ACCEPTED"))
+        pickup_rows = []
+        for deal in holds:
+            req = s.get(Request, deal.request_id)
+            pickup_rows.append({"id": deal.id, "request_id": req.id, "part": req.raw_text, "qty": req.qty,
+                                "buyer": s.get(Member, req.requester_member_id).name, "expires": deal.expires_at})
+        return {"alerts": rows, "holds": pickup_rows}
 
 
 @app.get("/api/requests")
 def list_requests(user_id: int | None = None, limit: int = 30, live: bool = False):
     """live=true: only requests made through the app (seeded history has no event trail)."""
     with db() as s:
+        if access._actor.get():
+            if user_id is not None:
+                access.check_user(user_id)
+            user_id = access._actor.get()["user_id"]
         stmt = select(Request)
         if user_id:
             stmt = stmt.where(Request.requester_user_id == user_id)
         if live:
             live_ids = select(Event.entity_id).where(Event.entity == "request", Event.type == "IDENTIFIED")
             stmt = stmt.where(Request.id.in_(live_ids))
-        stmt = stmt.order_by(Request.id.desc()).limit(limit)
+        stmt = stmt.order_by(Request.id.desc()).limit(min(max(limit, 1), 100))
         return [_req_out(s, r) for r in s.scalars(stmt).all()]
 
 
@@ -593,6 +808,9 @@ def _req_out(s, r: Request, lang: str = "en") -> dict:
                                                           Broadcast.reply.in_(["have", "equivalent"])))
     m = s.get(Member, r.requester_member_id)
     return {"id": r.id, "spec_id": r.spec_id, "label": part_label(lang, r.spec_id), "qty": r.qty,
+            "marking": r.raw_text, "deadline": r.needed_by_at, "budget": r.budget_min,
+            "hourly_rate": r.hourly_rate, "baseline": r.baseline_days * 24, "stopped": r.stopped_at,
+            "closed": r.closed_at, "user_id": r.requester_user_id,
             "urgency": r.urgency, "status": r.status, "wave": r.wave, "asked": asked, "yes": yes,
             "requester": m.name if m else None, "requester_member_id": r.requester_member_id,
             "first_yes_at": r.first_yes_at.isoformat() if r.first_yes_at else None,
@@ -603,44 +821,53 @@ def _req_out(s, r: Request, lang: str = "en") -> dict:
 @app.get("/api/requests/{req_id}")
 def get_request(req_id: int, lang: str = "en"):
     with db() as s:
-        r = s.get(Request, req_id)
-        if r is None:
-            raise HTTPException(404)
+        r = _owned(s, req_id)
         out = _req_out(s, r, lang)
+        out["now"] = clock.now()
         out["timeline"] = [{"type": e.type, "at": e.at.isoformat(), "payload": e.payload}
                            for e in s.scalars(select(Event).where(Event.entity == "request", Event.entity_id == r.id)
                                               .order_by(Event.id)).all()]
+        out["offers"] = reservations.offers(s, r, clock.now())
         out["broadcasts"] = []
-        for b in s.scalars(select(Broadcast).where(Broadcast.request_id == r.id).order_by(Broadcast.id)).all():
-            hm = s.get(Member, b.member_id)
-            out["broadcasts"].append({"id": b.id, "member_id": b.member_id, "wave": b.wave, "tier": b.tier, "tier_label": tier_label(lang, b.tier),
-                                      "member": hm.name, "member_type": hm.type, "distance_km": b.distance_km,
-                                      "score": round(b.score, 3), "reply": b.reply,
-                                      "sent_at": b.sent_at.isoformat(),
-                                      "replied_at": b.replied_at.isoformat() if b.replied_at else None})
+        if access._actor.get() is None:
+            for b in s.scalars(select(Broadcast).filter_by(request_id=r.id).order_by(Broadcast.id)):
+                out["broadcasts"].append({"id": b.id, "member_id": b.member_id, "wave": b.wave,
+                                          "tier": b.tier, "reply": b.reply})
         deal = s.get(Deal, r.accepted_deal_id) if r.accepted_deal_id else None
         if deal:
             out["deal"] = {"id": deal.id, "type": deal.type, "price": deal.price, "tier": deal.tier,
-                           "status": deal.status,
+                           "status": deal.status, "expires": deal.expires_at,
+                           "holder": s.get(Member, deal.holder_member_id).name, "operator": deal.holder_user_id,
                            "tasks": [{"kind": t.kind, "status": t.status, "started_at": t.started_at.isoformat(),
                                       "updated_at": t.updated_at.isoformat(), "detail": t.detail}
                                      for t in s.scalars(select(HandoffTask).where(HandoffTask.deal_id == deal.id))]}
-        requester = s.get(Member, r.requester_member_id)
-        out["ranking"] = [m.explain() | {"member": m.member.name}
-                          for m in find_matches(s, r.spec_id, requester, clock.now(), r.qty)[:10]]
+            if deal.status == "ACCEPTED":
+                supplier = s.get(Member, deal.holder_member_id)
+                out["deal"].update(pickup=supplier.contact_name, phone=supplier.phone, area=supplier.area)
         return out
 
 
 class ReplyIn(BaseModel):
     user_id: int
     kind: str
+    marking: str = Field("", max_length=100)
 
 
 @app.post("/api/broadcasts/{bid}/reply")
 def broadcast_reply(bid: int, body: ReplyIn):
     with db() as s:
         try:
-            return {"outcome": flow.reply(s, bid, _user(s, body.user_id), body.kind)}
+            user = _user(s, body.user_id)
+            if body.kind == "equivalent":
+                b = s.get(Broadcast, bid)
+                if not b or b.member_id != user.member_id or "holder" not in user.roles:
+                    raise HTTPException(403)
+                r = s.get(Request, b.request_id)
+                tier, reason = assess(r.raw_text or "", body.marking)
+                if tier != "EXACT":
+                    raise HTTPException(409, reason)
+            kind = "have" if body.kind == "equivalent" else body.kind
+            return {"outcome": flow.reply(s, bid, user, kind, direct=True)}
         except flow.FlowError as e:
             raise HTTPException(400, e.code)
 
@@ -648,9 +875,7 @@ def broadcast_reply(bid: int, body: ReplyIn):
 @app.post("/api/requests/{req_id}/cancel")
 def cancel(req_id: int, body: ReplyIn):
     with db() as s:
-        r = s.get(Request, req_id)
-        if r is None:
-            raise HTTPException(404)
+        r = _owned(s, req_id)
         try:
             flow.cancel_request(s, r, _user(s, body.user_id))
         except flow.FlowError as e:
@@ -668,7 +893,7 @@ def _median(xs):
 @app.get("/api/dashboard/metrics")
 def dashboard_metrics():
     with db() as s:
-        reqs = s.scalars(select(Request).where(Request.status != "CANCELLED")).all()
+        reqs = s.scalars(select(Request).where(Request.broadcast_at.is_not(None))).all()
         done = [r for r in reqs if r.status in ("CLOSED", "UNFILLED", "DELIVERED")]
         first_yes = [(r.first_yes_at - r.created_at).total_seconds() / 60 for r in reqs if r.first_yes_at]
         to_part = [(r.delivered_at - r.created_at).total_seconds() / 3600 for r in reqs if r.delivered_at]
@@ -685,6 +910,8 @@ def dashboard_metrics():
         fresh = sum(1 for ln in lines if (now - ln.last_confirmed_at).days <= 30)
         types = dict(s.execute(select(Member.type, func.count(Member.id)).group_by(Member.type)).all())
         return {
+            "acceptance_rate": sum(r.accepted_at is not None for r in reqs) / len(reqs) if reqs else None,
+            "delivery_rate": len(filled) / len(reqs) if reqs else None,
             "requests": len(reqs), "open": sum(r.status not in flow.TERMINAL for r in reqs),
             "median_first_yes_min": _median(first_yes), "median_to_part_h": _median(to_part),
             "match_rate": round(len(matched) / len(done), 3) if done else None,
@@ -701,11 +928,18 @@ def dashboard_metrics():
 def dashboard_unmet(limit: int = 5, lang: str = "en"):
     with db() as s:
         rows = s.scalars(select(Unmet).order_by(Unmet.count.desc()).limit(limit)).all()
-        return [{"spec_id": u.spec_id, "label": part_label(lang, u.spec_id), "count": u.count,
-                 "last_requested_at": u.last_requested_at.isoformat()} for u in rows]
+        results = []
+        for u in rows:
+            total = s.scalar(select(func.count(Request.id)).where(
+                Request.spec_id == u.spec_id, Request.broadcast_at.is_not(None)))
+            ratio = u.count / total if total else 0
+            results.append({"spec_id": u.spec_id, "label": part_label(lang, u.spec_id), "count": u.count,
+                            "risk": "High" if ratio >= .30 else "Medium" if ratio >= .20 else "Low",
+                            "last_requested_at": u.last_requested_at.isoformat()})
+        return results
 
 
-@app.get("/api/dashboard/events")
+@legacy.get("/api/dashboard/events")
 def dashboard_events(limit: int = 40):
     with db() as s:
         evs = s.scalars(select(Event).where(Event.type != "INBOUND").order_by(Event.id.desc()).limit(limit)).all()
@@ -716,12 +950,19 @@ def dashboard_events(limit: int = 40):
 # ------------------------------------------------------------------ web app
 
 
-if STATIC.exists():
+# Never register fixture handlers in the accounts service.
+if DATABASE_URL == os.getenv("JODGATI_TEST_DATABASE") and DATABASE_URL.endswith("/tests.db"):
+    app.include_router(legacy)
+
+
+if (STATIC / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"), name="assets")
 
     @app.get("/{path:path}")
     def spa(path: str):
-        f = STATIC / path
-        if path and f.is_file():
+        f = (STATIC / path).resolve()
+        if path.startswith("api/"):
+            raise HTTPException(404)
+        if path and f.is_relative_to(STATIC.resolve()) and f.is_file():
             return FileResponse(f)
         return FileResponse(STATIC / "index.html")

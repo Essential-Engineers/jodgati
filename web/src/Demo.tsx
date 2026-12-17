@@ -7,11 +7,11 @@ const EVENT_TEXT: Record<string, (p: any) => string> = {
   IDENTIFIED: () => "Part confirmed by the requester",
   BROADCASTING: () => "Search started",
   WAVE_1: (p) => (p.asked ? `Round 1: asked ${p.asked} exact holders within 15 km` : "Round 1: no exact holder open within 15 km"),
-  WAVE_2: (p) => `Round 2: asked ${p.asked} (equivalents, dealers, further away)`,
+  WAVE_2: (p) => `Round 2: asked ${p.asked} more exact holders`,
   WAVE_3: (p) => `Round 3: asked ${p.asked} repair shops`,
   OFF_HOURS_ROUTING: () => "Outside working hours: 24x7 plants asked first",
   OFFERED: () => "Offer received",
-  ACCEPTED: () => "Offer accepted. Pickup, approval and challan started",
+  ACCEPTED: () => "Offer accepted. Stock reserved",
   IN_TRANSIT: () => "Part picked up",
   DELIVERED: () => "Part received",
   CLOSED: (p) => `Line restarted. Downtime saved ${Math.round(p.hours_saved ?? 0)} h`,
@@ -93,7 +93,7 @@ export default function Demo() {
           {resetting ? "Resetting" : "Reset demo data"}
         </button>
         <p className="hint">
-          Try on the first phone: <kbd>6205 2rs c3 urgent</kbd>, <kbd>६२०५ बेयरिंग ४ नग</kbd> or <kbd>/vernier</kbd>
+          Try on the first phone: <kbd>6205-2RS1 C3 x2 urgent</kbd>, <kbd>६२०५ बेयरिंग ४ नग</kbd> or <kbd>/vernier</kbd>
         </p>
       </div>
 

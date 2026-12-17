@@ -12,12 +12,13 @@ from dataclasses import dataclass, field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..ident.evidence import eligible_marking
 from ..ident.spec import TIER_WEIGHT, Spec, Tier, compare
 from . import clock
 from .models import Member, Stock
 
-ROAD_FACTOR = 1.35  # straight line to road distance
-AVG_KMPH = 35.0  # ring road + MIDC roads, two-wheeler or small tempo
+ROAD_FACTOR = 1.3  # straight line to road distance
+AVG_KMPH = 20.0  # ring road + MIDC roads, two-wheeler or small tempo
 STALE_DAYS = 90
 FAMILY_OF = {"BRG-DGBB": "BEARING", "SEAL-RSS": "SEAL", "VBELT": "BELT", "CHAIN": "CHAIN"}
 
@@ -76,12 +77,7 @@ def drive_minutes(km: float) -> float:
 
 
 def reach_weight(minutes: float) -> float:
-    """1.0 up to 10 min, linear to 0.1 at 45 min, 0.02 beyond (MA-2: ~0 past 45 min)."""
-    if minutes <= 10:
-        return 1.0
-    if minutes <= 45:
-        return 1.0 - 0.9 * (minutes - 10) / 35
-    return 0.02
+    return max(0.0, 1 - minutes / 45)
 
 
 def freshness(days: float) -> float:
@@ -89,7 +85,7 @@ def freshness(days: float) -> float:
 
 
 def find_matches(
-    s: Session, spec_id: str, requester: Member, now: dt.datetime, qty: int = 1
+    s: Session, spec_id: str, requester: Member, now: dt.datetime, qty: int = 1, raw: str | None = None
 ) -> list[Match]:
     """All stock-backed matches (EXACT/EQUIVALENT/CLOSE), best line per member, sorted by score."""
     want = Spec.parse(spec_id)
@@ -99,10 +95,12 @@ def find_matches(
     best: dict[int, Match] = {}
     members = {m.id: m for m in s.scalars(select(Member).where(Member.status == "active")).all()}
     for line in lines:
-        if line.qty - line.minimum_keep <= 0:
+        if line.qty - line.minimum_keep - line.reserved_qty < qty:
+            continue
+        if not eligible_marking(spec_id, raw, line.raw_texts):
             continue
         m = members.get(line.member_id)
-        if m is None:
+        if m is None or not m.vouched_by:
             continue
         tier, reasons = compare(want, Spec.parse(line.spec_id))
         if tier == Tier.NONE:
@@ -113,13 +111,13 @@ def find_matches(
         f, rch = freshness(days), reach_weight(mins)
         match = Match(
             member=m, stock=line, tier=tier, reasons=[r.as_dict() for r in reasons], distance_km=km,
-            drive_min=mins, freshness=f, reach=rch, score=TIER_WEIGHT[tier] * f * m.trust * rch,
+            drive_min=mins, freshness=f, reach=rch, score=f * rch,
             may_have=days > STALE_DAYS or (line.qty - line.minimum_keep) < qty, days_since=int(days),
         )
         prev = best.get(m.id)
         if prev is None or match.score > prev.score:
             best[m.id] = match
-    return sorted(best.values(), key=lambda x: (-x.score, x.member.id))
+    return sorted(best.values(), key=lambda x: (-x.score, x.drive_min, x.member.id))
 
 
 def category_members(s: Session, spec_id: str, requester: Member, kinds: tuple[str, ...]) -> list[Match]:
@@ -127,7 +125,7 @@ def category_members(s: Session, spec_id: str, requester: Member, kinds: tuple[s
     fam = FAMILY_OF.get(Spec.parse(spec_id).family)
     out = []
     for m in s.scalars(select(Member).where(Member.type.in_(kinds), Member.status == "active")).all():
-        if m.id == requester.id or (fam and fam not in (m.categories or [])):
+        if not m.vouched_by or m.id == requester.id or (fam and fam not in (m.categories or [])):
             continue
         km = haversine_km(requester.lat, requester.lon, m.lat, m.lon)
         mins = drive_minutes(km)
@@ -135,4 +133,4 @@ def category_members(s: Session, spec_id: str, requester: Member, kinds: tuple[s
         out.append(Match(member=m, stock=None, tier=Tier.CLOSE if m.type == "repair" else Tier.EQUIVALENT,
                          distance_km=km, drive_min=mins, reach=rch, freshness=0.0,
                          score=0.3 * m.trust * rch, may_have=True))
-    return sorted(out, key=lambda x: (-x.score, x.member.id))
+    return sorted(out, key=lambda x: (-x.score, x.drive_min, x.member.id))

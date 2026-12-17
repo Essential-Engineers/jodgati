@@ -15,3 +15,7 @@ server/data/uploads/
 server/static/
 *.apk
 *.log
+server/data/
+*.db-*
+.env.*
+!.env.example

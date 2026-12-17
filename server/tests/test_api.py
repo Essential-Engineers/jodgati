@@ -5,21 +5,21 @@ from fastapi.testclient import TestClient
 from jodgati.api.main import app
 
 
-def test_api_smoke():
+def test_api_smoke(legacy_client_access):
     with TestClient(app) as c:
         seeded = c.post("/api/admin/seed").json()
         req_u = seeded["personas"]["requester"]
         assert c.get("/api/health").json()["ok"]
         r = c.post("/api/identify/text", json={"text": "6205 2rs c3", "lang": "hi"}).json()
         assert r["ok"] and "बेयरिंग" in r["candidates"][0]["label"]
-        c.post(f"/api/sim/{req_u}/send", json={"text": "6205 2rs c3 x2 urgent"})
+        c.post(f"/api/sim/{req_u}/send", json={"text": "6205-2RS1 C3 x2 urgent"})
         msgs = c.get(f"/api/sim/{req_u}/messages").json()["items"]
         assert msgs[-1]["key"] == "need.confirm"
         c.post(f"/api/sim/{req_u}/send", json={"data": "cf:yes"})
         reqs = c.get(f"/api/requests?user_id={req_u}").json()
-        assert reqs[0]["status"] == "BROADCASTING" and reqs[0]["asked"] == 1
+        assert reqs[0]["status"] == "BROADCASTING" and reqs[0]["asked"] == 2
         detail = c.get(f"/api/requests/{reqs[0]['id']}").json()
-        assert detail["broadcasts"][0]["tier"] == "EXACT" and detail["ranking"]
+        assert detail["broadcasts"][0]["tier"] == "EXACT" and "ranking" not in detail
         c.post("/api/admin/clock", json={"advance_min": 11})
         assert c.get(f"/api/requests/{reqs[0]['id']}").json()["wave"] == 2
         m = c.get("/api/dashboard/metrics").json()

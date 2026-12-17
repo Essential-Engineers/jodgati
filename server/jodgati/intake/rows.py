@@ -20,6 +20,8 @@ from ..core import clock
 from ..core.events import log
 from ..core.models import Alias, Member, ReviewItem, Stock
 from ..ident.engine import identify
+from ..ident.evidence import evidence
+from ..core.reservations import FlowError
 from ..ident.normalise import UNIT_SET
 from ..ident.parsers import display
 from ..ident.spec import Spec
@@ -51,6 +53,8 @@ def parse_row(raw: str, qty: int | None = None, location: str | None = None,
         row["status"], row["reason"] = "review", r.question.code
     elif r.qty_flag == "needs_review":
         row["status"], row["reason"] = "review", "unit_set"
+    elif q is not None and (type(q) is not int or not 0 <= q <= 1_000_000):
+        row["status"], row["reason"] = "review", "invalid_quantity"
     elif q is None:
         row["status"], row["reason"] = "review", "qty_missing"
     return row
@@ -68,15 +72,16 @@ def parse_chat(text: str, aliases: dict[str, str] | None = None) -> list[dict]:
 def merge(rows: list[dict]) -> list[dict]:
     """ST-4: same spec_id within one upload -> one row, quantities summed, raw texts kept."""
     out: list[dict] = []
-    by_spec: dict[str, dict] = {}
+    by_spec: dict[tuple, dict] = {}
     for r in rows:
         if r["status"] != "ok":
             out.append(r)
             continue
-        prev = by_spec.get(r["spec_id"])
+        key = (r["spec_id"], evidence(r["raw"]) if r["spec_id"].startswith("BRG") else None)
+        prev = by_spec.get(key)
         if prev is None:
             r = dict(r, raws=[r["raw"]])
-            by_spec[r["spec_id"]] = r
+            by_spec[key] = r
             out.append(r)
         else:
             prev["qty"] = (prev["qty"] or 0) + (r["qty"] or 0)
@@ -107,17 +112,31 @@ def _cell(v) -> str:
 def read_table(filename: str, data: bytes) -> list[list[str]]:
     ext = Path(filename).suffix.lower()
     if ext in (".xlsx", ".xlsm"):
+        from zipfile import ZipFile
+
         from openpyxl import load_workbook
+
+        with ZipFile(io.BytesIO(data)) as z:
+            if sum(info.file_size for info in z.infolist()) > 32_000_000:
+                raise ValueError("Spreadsheet is too large")
 
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
         ws = wb.worksheets[0]
-        rows = [[_cell(v) for v in row] for row in ws.iter_rows(values_only=True)]
-        wb.close()
+        try:
+            if (ws.max_column or 0) > 100 or (ws.max_row or 0) > 2001:
+                raise ValueError("Spreadsheet exceeds 100 columns or 2000 data rows")
+            rows = [[_cell(v) for v in row] for row in ws.iter_rows(values_only=True)]
+        finally:
+            wb.close()
     else:
         text = data.decode("utf-8-sig", errors="replace")
         counts = {d: text[:4096].count(d) for d in (",", ";", "\t", "|")}
         delim = max(counts, key=counts.get) if any(counts.values()) else ","
-        rows = [[_cell(v) for v in row] for row in csv.reader(io.StringIO(text), delimiter=delim)]
+        rows = []
+        for row in csv.reader(io.StringIO(text), delimiter=delim):
+            if len(row) > 100 or len(rows) >= 2001:
+                raise ValueError("Spreadsheet exceeds 100 columns or 2000 data rows")
+            rows.append([_cell(v) for v in row])
     return [r for r in rows if any(c for c in r)]
 
 
@@ -132,7 +151,7 @@ def _header_score(cells: list[str]) -> int:
 
 def _to_int(v: str) -> int | None:
     v = (v or "").translate(str.maketrans("०१२३४५६७८९", "0123456789"))
-    m = re.search(r"\d+(?:\.\d+)?", v)
+    m = re.match(r"\s*\d+(?:\.\d+)?(?=\s|$)", v)
     if not m:
         return None
     f = float(m.group(0))
@@ -213,7 +232,13 @@ def commit_rows(s: Session, member: Member, rows: list[dict], source: str) -> di
                              reason=r.get("reason") or "review", created_at=now))
             reviewed += 1
             continue
-        line = s.scalars(select(Stock).where(Stock.member_id == member.id, Stock.spec_id == r["spec_id"])).first()
+        if type(r["qty"]) is not int or not 0 <= r["qty"] <= 1_000_000:
+            raise FlowError("Invalid quantity")
+        candidates = s.scalars(select(Stock).filter_by(member_id=member.id, spec_id=r["spec_id"]))
+        line = next((x for x in candidates if not x.spec_id.startswith("BRG") or
+                     all(evidence(t) == evidence(r["raw"]) for t in x.raw_texts)), None)
+        if line and line.minimum_keep + line.reserved_qty > r["qty"]:
+            raise FlowError("Quantity below minimum plus reserved stock")
         raws = r.get("raws") or [r["raw"]]
         if line is None:
             line = Stock(member_id=member.id, spec_id=r["spec_id"], family=Spec.parse(r["spec_id"]).family,

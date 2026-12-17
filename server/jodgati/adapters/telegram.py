@@ -35,6 +35,8 @@ def _token() -> str | None:
 
 async def start_if_configured() -> None:
     global _app, _task
+    if os.getenv("BOT_MODE", "off") == "off":
+        return
     tok = _token()
     if not tok:
         print("telegram: TELEGRAM_BOT_TOKEN not set, adapter off (web simulator still works)")
@@ -55,6 +57,8 @@ async def start_if_configured() -> None:
 
 async def stop() -> None:
     global _app, _task
+    if os.getenv("BOT_MODE", "off") == "off":
+        return
     if _task:
         _task.cancel()
     if _app:

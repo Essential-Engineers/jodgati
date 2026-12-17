@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { get, post, simDate, simTime } from "./api";
-import { code } from "./Radar";
+import { get } from "./api";
 
 const FAMILY: Record<string, string> = {
   "BRG-DGBB": "Ball bearings",
@@ -23,61 +22,47 @@ function rupees(n: number) {
 }
 
 function pct(x: number | null) {
-  return x == null ? "-" : `${Math.round(x * 100)}%`;
+  return x == null ? "No data" : `${Math.round(x * 100)}%`;
 }
 
 export default function Dashboard() {
   const [m, setM] = useState<any>(null);
   const [unmet, setUnmet] = useState<any[]>([]);
-  const [events, setEvents] = useState<any[]>([]);
-  const [members, setMembers] = useState<any[]>([]);
-
-  async function load() {
-    const [a, b, c, d] = await Promise.all([
-      get("/api/dashboard/metrics"),
-      get("/api/dashboard/unmet"),
-      get("/api/dashboard/events?limit=25"),
-      get("/api/members"),
-    ]);
-    setM(a);
-    setUnmet(b);
-    setEvents(c);
-    setMembers(d);
-  }
-
+  const [error, setError] = useState("");
   useEffect(() => {
-    load();
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
+    let active = true;
+    Promise.all([get("/api/dashboard/metrics"), get("/api/dashboard/unmet")]).then(([a, b]) => {
+      if (active) { setM(a); setUnmet(b); }
+    }).catch(e => setError(e.message));
+    return () => { active = false; };
   }, []);
-
+  if (error) return <p role="alert">{error}</p>;
   if (!m) return <p className="loading">Loading cluster data</p>;
   const maxUnmet = Math.max(1, ...unmet.map((u) => u.count));
 
   return (
     <div className="dash">
       <section className="dash-lead">
-        <h1>
+        <h2>
           {m.median_first_yes_min ?? "-"} min to the first yes, {m.median_to_part_h ?? "-"} h to the part in hand.
-        </h1>
+        </h2>
         <p>
-          Median across {m.requests} requests in the cluster. A typical OEM or online order takes 2 to 5 days. Demo
-          data: a synthetic cluster, no real companies.
+          Nagpur network medians · {m.requests} requests sent
         </p>
       </section>
 
       <section className="figures" aria-label="Cluster figures">
         <div>
           <b>{rupees(m.rs_saved)}</b>
-          <span>downtime cost avoided, from each member's own Rs per hour</span>
+          <span>potential avoided cost</span>
         </div>
         <div>
-          <b>{Math.round(m.hours_saved).toLocaleString("en-IN")} h</b>
-          <span>line hours saved</span>
+          <b>{pct(m.acceptance_rate)}</b>
+          <span>Acceptance rate</span>
         </div>
         <div>
-          <b>{pct(m.fill_rate)}</b>
-          <span>of finished requests got the part ({pct(m.match_rate)} got at least one yes)</span>
+          <b>{pct(m.delivery_rate)}</b>
+          <span>Delivery rate</span>
         </div>
         <div>
           <b>{m.fresh_30d_pct ?? "-"}%</b>
@@ -87,12 +72,12 @@ export default function Dashboard() {
 
       <div className="dash-grid">
         <section className="pool">
-          <h2>Parts nobody nearby had</h2>
-          <p className="sub">Each one stopped a line and went to the OEM. These are the case for a shared spares pool.</p>
+          <h2>Unmet demand</h2>
+          <p className="sub">Unfilled searches by part.</p>
           <ol>
             {unmet.map((u) => (
               <li key={u.spec_id}>
-                <span className="pool-name">{u.label}</span>
+                <span className="pool-name">{u.label} · {u.risk} risk</span>
                 <span className="pool-bar" style={{ width: `${(u.count / maxUnmet) * 100}%` }} />
                 <span className="pool-count">{u.count}x</span>
               </li>
@@ -133,81 +118,8 @@ export default function Dashboard() {
               </li>
             ))}
           </ul>
-          <ClusterMap members={members} />
-          {members.some((x) => !x.vouched && x.type !== "association") && (
-            <div className="vouch">
-              <h2>Waiting for the association to verify</h2>
-              <ul>
-                {members
-                  .filter((x) => !x.vouched && x.type !== "association")
-                  .map((x) => (
-                    <li key={x.id}>
-                      <span>{x.name}</span>
-                      <button onClick={() => post(`/api/members/${x.id}/vouch`).then(load)}>Verify member</button>
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        <section className="feed">
-          <h2>Activity</h2>
-          <ol>
-            {events.map((e) => (
-              <li key={e.id}>
-                <time>
-                  {simDate(e.at)} {simTime(e.at)}
-                </time>
-                <span>
-                  {e.entity} #{e.entity_id} {e.type.toLowerCase().replace(/_/g, " ")}
-                </span>
-              </li>
-            ))}
-          </ol>
         </section>
       </div>
     </div>
-  );
-}
-
-function ClusterMap({ members }: { members: any[] }) {
-  if (!members.length) return null;
-  const lats = members.map((m) => m.lat);
-  const lons = members.map((m) => m.lon);
-  const [minLat, maxLat, minLon, maxLon] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
-  const W = 320, H = 260, pad = 22;
-  const kx = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
-  const spanX = (maxLon - minLon) * kx || 1, spanY = maxLat - minLat || 1;
-  const sc = Math.min((W - 2 * pad) / spanX, (H - 2 * pad) / spanY);
-  const xy = (m: any) => [pad + (m.lon - minLon) * kx * sc, H - pad - (m.lat - minLat) * sc];
-  const areas = new Map<string, any[]>();
-  members.forEach((m) => areas.set(m.area, [...(areas.get(m.area) ?? []), m]));
-  return (
-    <svg className="cluster-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Members by location">
-      {[...areas.entries()].map(([area, ms]) => {
-        const pts = ms.map(xy);
-        const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length;
-        const cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
-        return (
-          <text key={area} x={cx} y={cy - 16} textAnchor="middle" className="area-label">
-            {area}
-          </text>
-        );
-      })}
-      {members.map((m) => {
-        const [x, y] = xy(m);
-        return (
-          <g key={m.id} className={`dot t-${m.type}`} transform={`translate(${x} ${y})`}>
-            <title>{`${code(m.name)} ${m.name}`}</title>
-            {m.type === "dealer" ? <rect x={-4} y={-4} width={8} height={8} /> : m.type === "repair" ? (
-              <polygon points="0,-5 5,4 -5,4" />
-            ) : (
-              <circle r={4} />
-            )}
-          </g>
-        );
-      })}
-    </svg>
   );
 }

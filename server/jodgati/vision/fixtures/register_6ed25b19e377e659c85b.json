@@ -1,0 +1,14 @@
+{
+  "task": "register",
+  "source": "synthetic-demo",
+  "image": "register.png",
+  "output": {
+    "rows": [
+      {
+        "raw": "6205-2RS1 C3",
+        "qty": 10,
+        "unit": "nos"
+      }
+    ]
+  }
+}

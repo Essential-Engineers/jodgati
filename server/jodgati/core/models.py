@@ -6,12 +6,12 @@ import datetime as dt
 import os
 from pathlib import Path
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy import CheckConstraint, UniqueConstraint, JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 DATA_DIR = Path(os.environ.get("JODGATI_DATA", Path(__file__).resolve().parents[2] / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'jodgati.db'}")
+DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'jodgati-accounts.db'}")
 
 
 class Base(DeclarativeBase):
@@ -26,6 +26,8 @@ class Member(Base):
     area: Mapped[str] = mapped_column(String(60))
     lat: Mapped[float] = mapped_column(Float)
     lon: Mapped[float] = mapped_column(Float)
+    prep_min: Mapped[int] = mapped_column(default=10)
+    approval_min: Mapped[int] = mapped_column(default=0)
     industry: Mapped[str | None] = mapped_column(String(60))
     categories: Mapped[list] = mapped_column(default=list)  # families a dealer/repair shop handles
     status: Mapped[str] = mapped_column(String(20), default="active")  # pending | active
@@ -54,6 +56,29 @@ class User(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime)
 
 
+class Account(Base):
+    __tablename__ = "account"
+    user_id: Mapped[int] = mapped_column(ForeignKey("user.id"), primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(180))
+    recovery_hash: Mapped[str] = mapped_column(String(64))
+    disabled: Mapped[bool] = mapped_column(default=False)
+
+
+class LoginSession(Base):
+    __tablename__ = "login_session"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("account.user_id"), index=True)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime, index=True)
+
+
+class LimitEntry(Base):
+    __tablename__ = "limit_entry"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bucket: Mapped[str] = mapped_column(String(64), index=True)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime, index=True)
+
+
 class Alias(Base):
     __tablename__ = "alias"
     raw_norm: Mapped[str] = mapped_column(String(200), primary_key=True)
@@ -64,6 +89,12 @@ class Alias(Base):
 
 class Stock(Base):
     __tablename__ = "stock"
+    __table_args__ = (
+        CheckConstraint("minimum_keep >= 0 AND reserved_qty >= 0 AND qty >= minimum_keep + reserved_qty"),
+    )
+    reserved_qty: Mapped[int] = mapped_column(default=0)
+    revision: Mapped[int] = mapped_column(default=1)
+    __mapper_args__ = {"version_id_col": revision}
     id: Mapped[int] = mapped_column(primary_key=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("member.id"), index=True)
     spec_id: Mapped[str] = mapped_column(String(120), index=True)
@@ -93,6 +124,7 @@ class ReviewItem(Base):
 
 class StockImport(Base):
     __tablename__ = "stock_import"
+    revisions: Mapped[dict] = mapped_column(default=dict)
     id: Mapped[int] = mapped_column(primary_key=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("member.id"))
     filename: Mapped[str] = mapped_column(String(200))
@@ -104,6 +136,11 @@ class StockImport(Base):
 
 class Request(Base):
     __tablename__ = "request"
+    __table_args__ = (CheckConstraint("qty > 0"),)
+    budget_min: Mapped[int] = mapped_column(default=40)
+    needed_by_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    stopped_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    hourly_rate: Mapped[int] = mapped_column(default=0)
     id: Mapped[int] = mapped_column(primary_key=True)
     requester_member_id: Mapped[int] = mapped_column(ForeignKey("member.id"))
     requester_user_id: Mapped[int] = mapped_column(ForeignKey("user.id"))
@@ -129,6 +166,7 @@ class Request(Base):
 
 class Broadcast(Base):
     __tablename__ = "broadcast"
+    __table_args__ = (UniqueConstraint("request_id", "member_id"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     request_id: Mapped[int] = mapped_column(ForeignKey("request.id"), index=True)
     member_id: Mapped[int] = mapped_column(ForeignKey("member.id"))
@@ -146,6 +184,12 @@ class Broadcast(Base):
 
 class Deal(Base):
     __tablename__ = "deal"
+    __table_args__ = (UniqueConstraint("broadcast_id"),)
+    expires_at: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    code_hash: Mapped[str | None] = mapped_column(String(64))
+    code_issued: Mapped[dt.datetime | None] = mapped_column(DateTime)
+    attempts: Mapped[int] = mapped_column(default=0)
+    generation: Mapped[int] = mapped_column(default=0)
     id: Mapped[int] = mapped_column(primary_key=True)
     request_id: Mapped[int] = mapped_column(ForeignKey("request.id"), index=True)
     broadcast_id: Mapped[int] = mapped_column(ForeignKey("broadcast.id"))
@@ -214,6 +258,7 @@ class Event(Base):
     """Append-only audit log (AN-6, DR-4)."""
 
     __tablename__ = "event"
+    recorded_at: Mapped[dt.datetime] = mapped_column(default=lambda: dt.datetime.now(dt.UTC).replace(tzinfo=None))
     id: Mapped[int] = mapped_column(primary_key=True)
     entity: Mapped[str] = mapped_column(String(20))
     entity_id: Mapped[int] = mapped_column(Integer, index=True)
@@ -235,5 +280,7 @@ SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 def init_db(drop: bool = False) -> None:
     if drop:
+        if os.getenv("JODGATI_TEST_DATABASE") != DATABASE_URL or not DATABASE_URL.endswith("/tests.db"):
+            raise RuntimeError("Destructive seeding is restricted to the isolated test database")
         Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)

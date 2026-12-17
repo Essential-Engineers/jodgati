@@ -44,7 +44,7 @@ def test_full_journey(env):
     s, p = env
     req_u, nb, dealer = p["requester"], p["neighbour"], p["dealer"]
 
-    handle(s, req_u, {"text": "6205 2rs c3 urgent"}); s.commit()
+    handle(s, req_u, {"text": "6205-2RS1 C3 urgent"}); s.commit()
     assert last(s, req_u).key == "need.confirm"
     press(s, req_u, "cf:yes")
     assert last(s, req_u).key == "need.ask_qty"
@@ -53,20 +53,20 @@ def test_full_journey(env):
     assert req.status == "BROADCASTING" and req.urgency == "line_down" and req.qty == 2
 
     w1 = s.scalars(select(Broadcast).where(Broadcast.request_id == req.id, Broadcast.wave == 1)).all()
-    assert [member_code(s, b.member_id) for b in w1] == ["H-12"]  # H-03 keeps its last one; Butibori is far
+    codes = {member_code(s, b.member_id): b for b in w1}
+    assert set(codes) == {"H-12", "D-1"}
     assert last(s, nb).key == "alert.full"
-    assert "H-07" not in last(s, nb).text  # blind broadcast
-
-    press(s, nb, f"bc:{w1[0].id}:no")
-    assert s.get(Stock, w1[0].stock_id).qty == 0  # BC-8
-    s.refresh(req)
-    assert req.wave == 2  # everyone in wave 1 said no -> wave 2 immediately
-    w2 = s.scalars(select(Broadcast).where(Broadcast.request_id == req.id, Broadcast.wave == 2)).all()
-    codes = {member_code(s, b.member_id): b for b in w2}
-    assert "D-1" in codes and codes["D-1"].tier == "EQUIVALENT"
-    assert "B-05" in codes and codes["B-05"].tier == "EXACT"
-
-    press(s, dealer, f"bc:{codes['D-1'].id}:equivalent")
+    assert "H-07" not in last(s, nb).text
+    press(s, nb, f"bc:{codes['H-12'].id}:no")
+    assert s.get(Stock, codes["H-12"].stock_id).qty == 2  # refusal is not a stock count
+    clock.advance(11)
+    flow.tick(s)
+    s.commit()
+    assert req.wave == 2
+    w2 = s.scalars(select(Broadcast).filter_by(request_id=req.id, wave=2)).all()
+    codes.update({member_code(s, b.member_id): b for b in w2})
+    assert codes["B-05"].tier == "EXACT"
+    press(s, dealer, f"bc:{codes['D-1'].id}:have")
     assert last(s, dealer).key == "deal.ask_type"
     press(s, dealer, "dl:")  # first button: sell
     assert last(s, dealer).key == "deal.ask_price"
@@ -75,9 +75,11 @@ def test_full_journey(env):
     assert offer.key == "deal.offer"
     assert "C3" in offer.text and "450" in offer.text
     deal = s.scalars(select(Deal).where(Deal.request_id == req.id)).one()
-    assert deal.tier == "EQUIVALENT" and deal.reasons[0]["code"] == "clearance_cm_c3"
+    assert deal.tier == "EXACT"
 
-    press(s, req_u, f"of:{deal.id}:accept")
+    codes_issued = []
+    flow.respond_offer(s, deal.id, req_u, True, codes=codes_issued)
+    s.commit()
     s.refresh(req)
     assert req.status == "ACCEPTED"
     tasks = s.scalars(select(HandoffTask).where(HandoffTask.deal_id == deal.id)).all()
@@ -89,24 +91,25 @@ def test_full_journey(env):
     handle(s, b05, {"data": f"bc:{codes['B-05'].id}:have"}); s.commit()
     assert last(s, b05).key == "alert.already_sourced"
 
-    press(s, dealer, f"ho:{deal.id}:approve")
-    press(s, req_u, f"ho:{deal.id}:picked")
+    flow.handoff(s, deal.id, dealer, "picked", codes_issued[0])
+    s.commit()
     s.refresh(req)
     assert req.status == "IN_TRANSIT"
     clock.advance(95)
-    press(s, req_u, f"ho:{deal.id}:delivered")
+    flow.handoff(s, deal.id, req_u, "delivered")
+    s.commit()
     press(s, req_u, f"ho:{deal.id}:restarted")
     s.refresh(req)
     assert req.status == "CLOSED"
-    assert req.hours_saved > 40 and req.rs_saved > 0
+    assert req.hours_saved > 20 and req.rs_saved > 0
     assert last(s, req_u).key == "ho.closed"
 
 
 def test_double_tap_is_idempotent(env):
     s, p = env
     u = p["requester"]
-    req = flow.create_request(s, u, "BRG-DGBB:25x52x15:clr=C3:seal=contact2", 1, "line_down"); s.commit()
-    b = s.scalars(select(Broadcast).where(Broadcast.request_id == req.id)).first()
+    req = flow.create_request(s, u, "BRG-DGBB:25x52x15:clr=C3:seal=contact2", 1, "line_down", raw_text="6205-2RS1 C3"); s.commit()
+    b = s.scalars(select(Broadcast).filter_by(request_id=req.id, member_id=p["neighbour"].member_id)).first()
     nb = p["neighbour"]
     assert flow.reply(s, b.id, nb, "no") == "recorded"
     assert flow.reply(s, b.id, nb, "no") == "already_replied"
@@ -117,8 +120,8 @@ def test_waves_escalate_on_clock_then_unfilled(env):
     u = p["requester"]
     spec = "BRG-DGBB:60x130x31:clr=C3:seal=contact2"  # 6312-2RS C3, not in anyone's stock
     req = flow.create_request(s, u, spec, 1, "line_down"); s.commit()
-    # no exact holders -> cascades straight to wave 2 (dealers who handle bearings)
-    assert req.wave == 2
+    # No exact holders within 25 km, so ask repair shops immediately.
+    assert req.wave == 3
     clock.advance(26); flow.tick(s); s.commit()
     assert req.wave == 3
     w3 = s.scalars(select(Broadcast).where(Broadcast.request_id == req.id, Broadcast.wave == 3)).all()
@@ -130,7 +133,7 @@ def test_waves_escalate_on_clock_then_unfilled(env):
 
 def test_wave2_waits_for_clock_when_no_reply(env):
     s, p = env
-    req = flow.create_request(s, p["requester"], "BRG-DGBB:25x52x15:clr=C3:seal=contact2", 1, "line_down")
+    req = flow.create_request(s, p["requester"], "BRG-DGBB:25x52x15:clr=C3:seal=contact2", 1, "line_down", raw_text="6205-2RS1 C3")
     s.commit()
     assert req.wave == 1
     clock.advance(5); flow.tick(s)
@@ -194,7 +197,7 @@ def test_join_flow_creates_unvouched_member(env):
 def test_sunday_night_asks_24x7_plants_first(env):
     s, p = env
     clock.set_to(clock.next_sunday_night())
-    req = flow.create_request(s, p["requester"], "BRG-DGBB:25x52x15:clr=C3:seal=contact2", 1, "line_down")
+    req = flow.create_request(s, p["requester"], "BRG-DGBB:25x52x15:clr=C3:seal=contact2", 1, "line_down", raw_text="6205-2RS1 C3")
     s.commit()
     assert last(s, p["requester"], 3)[-1].key == "req.off_hours"
     w1 = s.scalars(select(Broadcast).where(Broadcast.request_id == req.id, Broadcast.wave == 1)).all()

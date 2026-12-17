@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { Session } from "./App";
 import { get, patch, post, postForm } from "./api";
 
 const FAMILIES = [
@@ -21,9 +22,9 @@ const REASON: Record<string, string> = {
   unknown_designation: "Number not in the size table",
 };
 
-export default function Stores() {
-  const [members, setMembers] = useState<any[]>([]);
-  const [memberId, setMemberId] = useState<number | null>(null);
+export default function Stores({ actor }: { actor: Session }) {
+  const memberId = actor.member_id;
+  const [busy, setBusy] = useState(false);
   const [data, setData] = useState<any>(null);
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
@@ -31,35 +32,28 @@ export default function Stores() {
   const [msg, setMsg] = useState<string | null>(null);
   const [fix, setFix] = useState<Record<number, string>>({});
 
-  useEffect(() => {
-    get("/api/members").then((ms) => {
-      const list = ms.filter((m: any) => m.type !== "association");
-      setMembers(list);
-      setMemberId(list[0]?.id ?? null);
-    });
-  }, []);
-
   async function load() {
     if (!memberId) return;
-    setData(await get(`/api/stock?member_id=${memberId}&q=${encodeURIComponent(q)}&family=${family}`));
+    try { setData(await get(`/api/stock?member_id=${memberId}&q=${encodeURIComponent(q)}&family=${family}`)); }
+    catch (e: any) { setMsg(e.message); }
   }
 
   useEffect(() => {
-    load();
+    let active = true;
+    if (memberId) get(`/api/stock?member_id=${memberId}&q=${encodeURIComponent(q)}&family=${family}`)
+      .then(r => { if (active) setData(r); }).catch(e => setMsg(e.message));
+    return () => { active = false; };
   }, [memberId, q, family]);
 
-  async function upload(f: File, kind: "sheet" | "photo") {
+  async function upload(f: File) {
+    setPreview(null);
     const fd = new FormData();
     fd.append("member_id", String(memberId));
     fd.append("file", f);
-    setMsg(kind === "photo" ? "Reading the register photo" : "Reading the sheet");
+    setMsg("Reading the sheet");
     try {
-      const r = await postForm(kind === "photo" ? "/api/stock/register-photo" : "/api/stock/import", fd);
-      if (!r.rows) {
-        setMsg("Could not read that photo. Try a sharper, flatter shot, or upload the sheet.");
-        return;
-      }
-      setPreview(r);
+      const r = await postForm("/api/stock/import", fd);
+      setPreview({ ...r, memberId });
       setMsg(null);
     } catch (e: any) {
       setMsg(`Upload failed: ${e.message}`);
@@ -67,8 +61,11 @@ export default function Stores() {
   }
 
   async function commit() {
-    const r = await post(`/api/stock/import/${preview.id}/commit`);
-    setMsg(`Saved ${r.saved} lines. ${r.review} sent to review.`);
+    if (preview.memberId !== memberId) return;
+    try {
+      const r = await post(`/api/stock/import/${preview.id}/commit`);
+      setMsg(`Saved ${r.saved} lines. ${r.review} sent to review.`);
+    } catch (e: any) { setMsg(e.message); }
     setPreview(null);
     load();
   }
@@ -80,7 +77,8 @@ export default function Stores() {
   }
 
   async function setQty(id: number, qty: number) {
-    await patch(`/api/stock/${id}`, { qty });
+    try { await patch(`/api/stock/${id}`, { qty }); }
+    catch (e: any) { setMsg(e.message); setData(null); }
     load();
   }
 
@@ -95,37 +93,60 @@ export default function Stores() {
     load();
   }
 
-  const member = members.find((m) => m.id === memberId);
-
   return (
     <div className="stores">
+      <form className="panel stock-entry" onSubmit={async e => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const data = new FormData(form);
+        setBusy(true);
+        try {
+          await post("/api/stock", { marking: data.get("marking"), qty: Number(data.get("qty")) });
+          form.reset();
+          setQ(""); setFamily("");
+          setMsg("Quantity saved.");
+          if (!q && !family) await load();
+        } catch (e: any) { setMsg(e.message); }
+        finally { setBusy(false); }
+      }}>
+        <label>Bearing marking<input name="marking" maxLength={100} required placeholder="e.g. 6205-2RS1 C3" /></label>
+        <label>Total on hand<input type="number" required name="qty" min={1} max={1000000} /></label>
+        <button disabled={busy}>Set quantity</button>
+        <small style={{width:"100%"}}>Enter the full marking, including seal and clearance. Saving replaces the quantity for this marking.</small>
+      </form>
       <div className="stores-head">
-        <label>
-          <span>Member</span>
-          <select value={memberId ?? ""} onChange={(e) => setMemberId(Number(e.target.value))}>
-            {members.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </select>
-        </label>
         <div className="uploads">
           <label className="filebtn">
-            Upload Excel or CSV
-            <input type="file" accept=".xlsx,.xlsm,.csv,.txt" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], "sheet")} />
+            Import Excel or CSV
+            <input type="file" accept=".xlsx,.csv" className="sr" onChange={e => {
+              const f = e.target.files?.[0];
+              if (f) upload(f);
+              e.target.value = "";
+            }} />
           </label>
-          <label className="filebtn">
-            Upload register photo
-            <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], "photo")} />
-          </label>
-          <button onClick={confirmAll}>Confirm all as still in stock</button>
+          <button className="quiet" disabled={!data?.lines.length || !!q || !!family}
+            onClick={() => confirmAll().catch(e => setMsg(e.message))}>Confirm all quantities</button>
         </div>
       </div>
       {msg && <p className="notice" role="status">{msg}</p>}
 
-      {preview && (
+      {preview && preview.memberId === memberId && (
         <section className="preview">
+          {preview.mapping && <div className="actions">
+            {["part", "code", "qty", "location"].map(key => <label key={key}>{key} <select
+              value={preview.mapping.columns[key] ?? -1} onChange={async e => {
+                const columns = { ...preview.mapping.columns, [key]: +e.target.value < 0 ? null : +e.target.value };
+                try {
+                  const r = await post(`/api/stock/import/${preview.id}/remap`, { columns, header_row: preview.mapping.header_row });
+                  const n = r.rows.filter((row: any) => row.status === "ok").length;
+                  setPreview({ ...preview, ...r, n_ok: n, n_review: r.rows.length - n });
+                } catch (e: any) { setMsg(e.message); }
+              }}>
+              <option value={-1}>Unused</option>
+              {(preview.mapping.header.length ? preview.mapping.header : preview.preview_header[0]).map((h: string, i: number) =>
+                <option key={i} value={i}>{h || i + 1}</option>)}
+            </select></label>)}
+          </div>}
           <h2>
             Check before saving: {preview.n_ok} lines read, {preview.n_review} need review
           </h2>
@@ -173,8 +194,8 @@ export default function Stores() {
                   value={fix[r.id] ?? ""}
                   onChange={(e) => setFix({ ...fix, [r.id]: e.target.value })}
                 />
-                <button onClick={() => fixItem(r.id)}>Save</button>
-                <button className="quiet" onClick={() => dropItem(r.id)}>
+                <button onClick={() => fixItem(r.id).catch(e => setMsg(e.message))}>Save</button>
+                <button className="quiet" onClick={() => dropItem(r.id).catch(e => setMsg(e.message))}>
                   Drop
                 </button>
               </li>
@@ -186,7 +207,7 @@ export default function Stores() {
       <section className="stock">
         <div className="stock-tools">
           <h2>
-            {member?.name ?? "Stock"}: {data?.lines.length ?? 0} lines
+            {actor.business} · {data?.lines.length ?? 0} lines
           </h2>
           <input placeholder="Search, e.g. 6205" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search stock" />
           <div className="chips" role="group" aria-label="Part family">
@@ -202,24 +223,33 @@ export default function Stores() {
             <tr>
               <th scope="col">Part</th>
               <th scope="col">Qty</th>
+              <th scope="col">Reserved</th>
               <th scope="col">Keep</th>
               <th scope="col">Last confirmed</th>
               <th scope="col">Written as</th>
             </tr>
           </thead>
           <tbody>
+            {data && !data.lines.length && <tr><td colSpan={6}>{q || family ?
+              "No parts match this filter." : "Your inventory is empty. Add a bearing or import a sheet with Part and Qty columns."}</td></tr>}
             {data?.lines.map((l: any) => (
               <tr key={l.id} className={l.stale ? "stale" : ""}>
                 <td>{l.label}</td>
                 <td>
                   <input
                     type="number"
-                    min={0}
+                    key={l.qty}
+                    min={l.reserved_qty + l.minimum_keep}
                     defaultValue={l.qty}
                     aria-label={`Quantity of ${l.label}`}
-                    onBlur={(e) => Number(e.target.value) !== l.qty && setQty(l.id, Number(e.target.value))}
+                    required max={1000000}
+                    onBlur={e => {
+                      if (!e.currentTarget.checkValidity()) e.currentTarget.value = String(l.qty);
+                      else if (+e.target.value !== l.qty) setQty(l.id, +e.target.value);
+                    }}
                   />
                 </td>
+                <td>{l.reserved_qty}</td>
                 <td>{l.minimum_keep || "-"}</td>
                 <td>{l.stale ? `${l.days_since} days ago, shown as "may have"` : `${l.days_since} days ago`}</td>
                 <td className="raw">{l.raw_texts.join(" / ")}</td>

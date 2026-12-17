@@ -3,12 +3,7 @@
 Names are type + area labels only; no real company names, no real contacts.
 Re-runnable: drops and recreates all tables. Deterministic (fixed RNG seed).
 
-Demo scenario (see README): the woven-sack unit H-07 in Hingna needs 6205-2RS C3, line down.
-  - H-12 (Hingna) has 6205-2RS1 C3 x2, confirmed 12 days ago   -> wave 1, Exact
-  - H-03 (Hingna) has 6205-2RS C3 x1 but keeps 1 minimum         -> never offered
-  - D-1 dealer (Wanadongri) has NSK 6205DDUCM x6                 -> wave 2, Equivalent (CM ~ C3)
-  - B-05 (Butibori, ~18 km) has 6205-2RS C3 x3                   -> wave 2, Exact but far
-  - B-09 (Butibori) has 6205-2RS C3, confirmed 130 days ago      -> "may have"
+H-07 requests two 6205-2RS1 C3 bearings. H-12 needs approval, D-1 can supply immediately.
 """
 
 from __future__ import annotations
@@ -25,16 +20,11 @@ from .ident.engine import identify
 from .ident.parsers import bearing_table
 from .ident.spec import Spec
 
-AREAS = {
-    "Hingna MIDC": (21.0985, 78.9770),
-    "Wanadongri": (21.0890, 78.9990),
-    "Butibori MIDC": (20.9540, 78.9560),
-    "MIHAN": (21.0560, 79.0320),
-}
+from .core.areas import AREAS
 
 FACTORIES = [
     # code, industry label, area, Rs/h downtime
-    ("H-07", "Woven sack unit", "Hingna MIDC", 18000),
+    ("H-07", "Woven sack unit", "Hingna MIDC", 20000),
     ("H-12", "Auto components unit", "Hingna MIDC", 25000),
     ("H-03", "Food processing unit", "Hingna MIDC", 15000),
     ("H-15", "Steel fabrication unit", "Hingna MIDC", 12000),
@@ -124,6 +114,10 @@ def seed(s: Session | None = None) -> dict:
         add_member(code, label, area, "repair", cats=cats)
     assoc = add_member("A-1", "Cluster association office", "Hingna MIDC", "association")
 
+    members["H-12"].prep_min, members["H-12"].approval_min = 15, 60
+    members["D-1"].prep_min = 5
+    members["B-05"].prep_min = 9
+
     # personas for the demo panes
     add_user("requester", members["H-07"], "Maintenance engineer (H-07)", ["requester", "holder"], lang="hi")
     add_user("neighbour", members["H-12"], "Store keeper (H-12)", ["holder", "requester"], lang="mr")
@@ -144,9 +138,9 @@ def seed(s: Session | None = None) -> dict:
     # demo-critical lines
     add_stock("H-12", "6205-2RS1 C3", 2, 12)
     add_stock("H-03", "6205-2RS C3", 1, 8, keep=1)
-    add_stock("D-1", "NSK 6205DDUCM", 6, 3)
-    add_stock("B-05", "6205-2RS C3", 3, 5)
-    add_stock("B-09", "6205-2RS C3", 2, 130)
+    add_stock("D-1", "6205-2RS1 C3", 10, 3)
+    add_stock("B-05", "6205-2RS1 C3", 3, 5)
+    add_stock("B-09", "6205-2RS1 C3", 2, 130)
 
     pool = [t for t in COMMON_TEXT if not _spec(t).startswith(EXCLUDE_PREFIX)]
     n_lines = 5
@@ -169,7 +163,14 @@ def seed(s: Session | None = None) -> dict:
     # synthetic history for the dashboard (closed and unfilled requests over the past 6 weeks)
     hist = _history(s, rng, members, users, now)
     for text, count in UNMET_SEED:
-        s.add(Unmet(spec_id=_spec(text), count=count, last_requested_at=now - dt.timedelta(days=rng.randint(1, 20))))
+        last = now - dt.timedelta(days=rng.randint(1, 20))
+        s.add(Unmet(spec_id=_spec(text), count=count, last_requested_at=last))
+        for i in range(count):
+            when = last - dt.timedelta(days=i)
+            s.add(Request(requester_member_id=members["H-07"].id, requester_user_id=users["requester"].id,
+                          spec_id=_spec(text), qty=1, status="UNFILLED", created_at=when, broadcast_at=when,
+                          closed_at=when + dt.timedelta(minutes=40)))
+            hist += 1
 
     for uid, (chat, channel) in links.items():  # keep phones linked across "Reset demo data"
         u = s.get(User, uid)
@@ -198,7 +199,7 @@ def _history(s: Session, rng: random.Random, members: dict, users: dict, now: dt
             continue
         created = now - dt.timedelta(days=rng.randint(2, 42), hours=rng.randint(0, 10))
         spec_id = _spec(rng.choice(texts))
-        unfilled = rng.random() < 0.18
+        unfilled = False  # Unfilled history comes from UNMET_SEED.
         first_yes = created + dt.timedelta(minutes=rng.randint(3, 35))
         delivered = first_yes + dt.timedelta(minutes=rng.randint(40, 180))
         urg = rng.choice(["line_down", "line_down", "line_down", "24h", "planned"])
@@ -208,7 +209,7 @@ def _history(s: Session, rng: random.Random, members: dict, users: dict, now: dt
         if not unfilled:
             req.first_yes_at, req.accepted_at, req.delivered_at = first_yes, first_yes + dt.timedelta(minutes=4), delivered
             req.closed_at = delivered + dt.timedelta(minutes=30)
-            hours = (delivered - created).total_seconds() / 3600
+            hours = (req.closed_at - created).total_seconds() / 3600
             req.baseline_days = rng.choice([0.5, 0.75, 1.0, 1.0, 1.5])  # conservative: line would restart sooner
             req.hours_saved = max(0.0, req.baseline_days * 24 - hours) if urg == "line_down" else 0.0
             req.rs_saved = req.hours_saved * req_member.rs_per_hour
