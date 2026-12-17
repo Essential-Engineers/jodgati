@@ -53,3 +53,8 @@ Everything works offline: the web chat simulator stands in for WhatsApp/Telegram
 "Reset demo data" always starts the cluster clock at 11:00 on a working day, so the script behaves the same at any real hour.
 
 All companies, people and stock in the demo are synthetic.
+
+## License
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Essential Engineers.
+
+Dependencies keep their own licenses: python-telegram-bot is LGPL-3.0 (used as an unmodified library), OpenCV is Apache-2.0, and the IBM Plex fonts installed from npm are under the SIL Open Font License 1.1. The bearing size table in `server/jodgati/ident/tables/` lists its public sources in `SOURCES.md`.
