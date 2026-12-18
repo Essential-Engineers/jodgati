@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Demo from "./Demo";
 import Dashboard from "./Dashboard";
+import { Bearing } from "./Icons";
 
 // Local three-phone demo shell (server started with JODGATI_DEMO=1). No logins.
 const PAGES = [
@@ -22,20 +23,18 @@ export default function DemoApp() {
   }, []);
   return (
     <div className="shell">
-      <header className="topbar">
-        <a className="brand" href="#demo">
-          <span className="brand-mark" aria-hidden="true" />
-          Jodgati
-        </a>
+      {/* same header as the accounts app, so both read as one product */}
+      <header className="mast"><div className="wrap mast-inner">
+        <a className="wordmark" href="#demo"><Bearing />Jodgati</a>
         <nav>
           {PAGES.map((p) => (
-            <a key={p.id} href={`#${p.id}`} className={page === p.id ? "active" : ""}>
+            <a key={p.id} href={`#${p.id}`} aria-current={page === p.id ? "page" : undefined}>
               {p.label}
             </a>
           ))}
         </nav>
-        <span className="demo-badge">Demo data, no real companies</span>
-      </header>
+        <div className="tools"><span className="demo-badge">Demo data, no real companies</span></div>
+      </div></header>
       <main>
         {page === "demo" && <Demo />}
         {page === "dashboard" && <div className="wrap"><Dashboard /></div>}
