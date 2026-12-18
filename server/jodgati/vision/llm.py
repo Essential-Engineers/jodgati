@@ -24,6 +24,8 @@ OPENROUTER = "https://openrouter.ai/api"  # the SDK appends /v1/messages
 OPENROUTER_FALLBACK = os.environ.get("JODGATI_VISION_FALLBACK", "anthropic/claude-sonnet-5.5")
 MODEL = os.environ.get("JODGATI_VISION_MODEL") or (
     "anthropic/claude-opus-5.5" if os.environ.get("OPENROUTER_API_KEY") else "claude-opus-5-5")
+# Small JSON answers; a tight limit also keeps the credit a gateway reserves per request low.
+MAX_TOKENS = {"markings": 1000, "register": 3000}
 MAX_SIDE = 1800  # px; keeps uploads small and well under the API image limit
 _FAILED: set[str] = set()  # image keys whose live call failed in this process; not retried
 
@@ -148,7 +150,7 @@ def _call(task: str, data: bytes, image_path: str) -> dict | None:
     try:
         resp = client.beta.messages.create(
             model=MODEL,
-            max_tokens=8000,
+            max_tokens=MAX_TOKENS[task],
             **route,
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMAS[task]}},
             messages=[{

@@ -28,6 +28,14 @@ const S: Record<string, Record<Lang, string>> = {
   setup_title: { en: "Connect to Jodgati", hi: "जोड़गति से जोड़ें", mr: "जोडगतीशी जोडा" },
   server: { en: "Server address", hi: "सर्वर पता", mr: "सर्व्हर पत्ता" },
   load_users: { en: "Find users", hi: "यूज़र खोजें", mr: "युजर शोधा" },
+  switch: { en: "Switch user", hi: "यूज़र बदलें", mr: "युजर बदला" },
+  photos: { en: "Take a photo", hi: "फ़ोटो लें", mr: "फोटो घ्या" },
+  stock: { en: "Stock", hi: "स्टॉक", mr: "स्टॉक" },
+  stores_sub: { en: "Your private stock list", hi: "आपकी निजी स्टॉक सूची", mr: "तुमची खाजगी स्टॉक यादी" },
+  setup_sub: { en: "Photos of parts and store registers, checked by the server.", hi: "पार्ट और स्टोर रजिस्टर की फ़ोटो, सर्वर से जांची हुई।", mr: "पार्ट आणि स्टोअर रजिस्टरचे फोटो, सर्व्हरकडून तपासलेले." },
+  part: { en: "Part", hi: "पार्ट", mr: "पार्ट" },
+  qty: { en: "Qty", hi: "मात्रा", mr: "संख्या" },
+  no_stock: { en: "No stock lines yet. Photograph a register page or add lines on the website.", hi: "अभी कोई स्टॉक नहीं। रजिस्टर का पन्ना फ़ोटो करें या वेबसाइट पर लाइनें जोड़ें।", mr: "अजून स्टॉक नाही. रजिस्टरचे पान फोटो करा किंवा वेबसाइटवर ओळी जोडा." },
   connect: { en: "Connect", hi: "जोड़ें", mr: "जोडा" },
   email: { en: "Work email", hi: "काम का ईमेल", mr: "कामाचा ईमेल" },
   passphrase: { en: "Passphrase", hi: "पासफ़्रेज़", mr: "पासफ्रेज" },
@@ -148,7 +156,21 @@ export class ServerError extends Error {
   }
 }
 
+// Photos being sent right now. The shutter uploads at once and the retry loop runs every 10 s;
+// without this both could send the same photo together, which doubles the vision cost.
+const sending = new Set<string>();
+
 export async function upload(settings: Settings, item: OutboxItem): Promise<any> {
+  if (sending.has(item.id)) throw new OfflineError("already sending");
+  sending.add(item.id);
+  try {
+    return await send(settings, item);
+  } finally {
+    sending.delete(item.id);
+  }
+}
+
+async function send(settings: Settings, item: OutboxItem): Promise<any> {
   const fd = new FormData();
   // explicit filename: without one the server reads the part as text, not a file
   (fd as any).append("file", new File(item.uri), `${item.mode}-${item.id}.jpg`);
@@ -215,6 +237,8 @@ export async function remove(id: string) {
 export async function flush(settings: Settings): Promise<{ item: OutboxItem; result: any }[]> {
   const done: { item: OutboxItem; result: any }[] = [];
   for (const item of await readOutbox()) {
+    // the shutter sends a fresh photo itself; the loop only retries ones it could not send
+    if (sending.has(item.id) || Date.now() - Date.parse(item.createdAt) < 30000) continue;
     try {
       const result = await upload(settings, item);
       await remove(item.id);
