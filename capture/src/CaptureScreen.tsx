@@ -127,7 +127,7 @@ export default function CaptureScreen({
               ]}
             />
           </View>
-          <Text style={[styles.levelText, level && { color: C.yes }]}>
+          <Text style={[styles.levelText, level && { color: "#9cc3e4" }]}>
             {level ? t(L, "level_ok") : t(L, "level")} ({Math.round(tilt)}°)
           </Text>
         </View>
@@ -164,28 +164,28 @@ const cornerPos: Record<string, any> = {
 
 const styles = StyleSheet.create({
   full: { flex: 1, backgroundColor: "#000" },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.steel },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.sheet },
   cardGuide: { position: "absolute", left: "8%", right: "8%", top: "22%", aspectRatio: 1, borderWidth: 1, borderColor: "#ffffff88" },
-  corner: { position: "absolute", width: 36, height: 36, borderWidth: 4, borderColor: C.amber },
-  circleGuide: { position: "absolute", alignSelf: "center", top: "28%", width: "70%", aspectRatio: 1, borderRadius: 999, borderWidth: 3, borderColor: C.amber },
-  pageGuide: { position: "absolute", left: "7%", right: "7%", top: "14%", bottom: "20%", borderWidth: 3, borderColor: C.amber, borderRadius: 6 },
-  top: { position: "absolute", top: 40, left: 16, right: 16 },
-  back: { alignSelf: "flex-start", backgroundColor: "#0008", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6 },
-  backText: { color: "#fff", fontSize: 15 },
-  hint: { marginTop: 10, color: "#fff", fontSize: 16, backgroundColor: "#0009", padding: 10, borderRadius: 6 },
+  corner: { position: "absolute", width: 30, height: 30, borderWidth: 3, borderColor: "#fff" },
+  circleGuide: { position: "absolute", alignSelf: "center", top: "28%", width: "70%", aspectRatio: 1, borderRadius: 999, borderWidth: 2, borderColor: "#fff" },
+  pageGuide: { position: "absolute", left: "7%", right: "7%", top: "15%", bottom: "21%", borderWidth: 2, borderColor: "#fff" },
+  top: { position: "absolute", top: 44, left: 16, right: 16, gap: 10 },
+  back: { alignSelf: "flex-start", backgroundColor: "#1c2226cc", paddingHorizontal: 14, paddingVertical: 8 },
+  backText: { color: "#fff", fontSize: 15, fontWeight: "500" },
+  hint: { color: "#fff", fontSize: 16, lineHeight: 22, backgroundColor: "#1c2226cc", paddingVertical: 10, paddingHorizontal: 12 },
   levelWrap: { position: "absolute", bottom: 150, alignSelf: "center", alignItems: "center" },
-  levelRing: { width: 80, height: 28, borderRadius: 14, borderWidth: 2, borderColor: "#fff", justifyContent: "center", alignItems: "center", backgroundColor: "#0006" },
-  levelRingOk: { borderColor: C.yes },
-  bubble: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.amber },
-  bubbleOk: { backgroundColor: C.yes },
-  levelText: { color: "#fff", marginTop: 6, fontSize: 14, backgroundColor: "#0008", paddingHorizontal: 8, borderRadius: 4 },
+  levelRing: { width: 96, height: 24, borderWidth: 2, borderColor: "#fff", justifyContent: "center", alignItems: "center", backgroundColor: "#1c222699" },
+  levelRingOk: { borderColor: "#9cc3e4" },
+  bubble: { width: 16, height: 16, borderRadius: 8, backgroundColor: C.ochre },
+  bubbleOk: { backgroundColor: "#9cc3e4" },
+  levelText: { color: "#fff", marginTop: 8, fontSize: 14, backgroundColor: "#1c2226cc", paddingHorizontal: 10, paddingVertical: 3 },
   bottom: { position: "absolute", bottom: 40, left: 0, right: 0, alignItems: "center" },
-  msg: { color: "#fff", backgroundColor: C.alarm, padding: 8, borderRadius: 6, marginBottom: 12, marginHorizontal: 16 },
+  msg: { color: "#fff", backgroundColor: "#1c2226e6", borderLeftWidth: 3, borderLeftColor: C.ochre, padding: 10, marginBottom: 14, marginHorizontal: 16, fontSize: 15 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   busy: { color: "#fff", fontSize: 16 },
   shutter: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
   shutterOff: { opacity: 0.35 },
   shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: "#fff" },
-  btn: { backgroundColor: C.enamel, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 8 },
+  btn: { backgroundColor: C.steel, paddingHorizontal: 20, paddingVertical: 13 },
   btnText: { color: "#fff", fontSize: 16 },
 });

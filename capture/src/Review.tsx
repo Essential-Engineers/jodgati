@@ -114,7 +114,7 @@ export default function Review({
   }
 
   return (
-    <ScrollView style={styles.wrap} contentContainerStyle={{ padding: 16, paddingTop: 48, gap: 10 }}>
+    <ScrollView style={styles.wrap} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 56, paddingBottom: 40, gap: 10 }}>
       {body}
       {note && <Text style={styles.note}>{note}</Text>}
       <View style={styles.row}>
@@ -130,18 +130,18 @@ export default function Review({
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: C.steel },
-  big: { fontSize: 22, fontWeight: "600", color: C.ink },
-  label: { color: C.inkSoft, fontSize: 15 },
-  card: { backgroundColor: C.panel, padding: 12, borderRadius: 8, borderLeftWidth: 4, borderLeftColor: C.yes },
-  cardReview: { borderLeftColor: C.amber, backgroundColor: C.amberSoft },
-  part: { fontSize: 17, color: C.ink, fontWeight: "500" },
-  soft: { color: C.inkSoft, fontSize: 14, marginTop: 2 },
-  alarm: { color: "#fff", backgroundColor: C.alarm, padding: 12, borderRadius: 8, fontSize: 16 },
-  note: { backgroundColor: C.enamelSoft, padding: 10, borderRadius: 6, color: C.ink },
-  btn: { backgroundColor: C.enamel, padding: 14, borderRadius: 8, alignItems: "center" },
+  wrap: { flex: 1, backgroundColor: C.sheet },
+  big: { fontSize: 24, fontWeight: "600", color: C.ink, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: C.ink },
+  label: { color: C.inkFaint, fontSize: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.ink },
+  card: { backgroundColor: C.panel, paddingVertical: 12, paddingHorizontal: 14, borderLeftWidth: 3, borderLeftColor: C.steel, borderBottomWidth: 1, borderBottomColor: C.ruleSoft },
+  cardReview: { borderLeftColor: C.ochre, backgroundColor: C.ochreSoft },
+  part: { fontSize: 18, color: C.ink, fontWeight: "500" },
+  soft: { color: C.inkFaint, fontSize: 14, marginTop: 3 },
+  alarm: { color: C.alarm, backgroundColor: C.alarmSoft, borderLeftWidth: 3, borderLeftColor: C.alarm, padding: 12, fontSize: 16 },
+  note: { backgroundColor: C.steelSoft, borderLeftWidth: 3, borderLeftColor: C.steel, padding: 12, color: C.ink, fontSize: 15 },
+  btn: { backgroundColor: C.steel, paddingVertical: 15, alignItems: "center", marginTop: 6 },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "500" },
-  row: { flexDirection: "row", gap: 10, marginTop: 6 },
-  quiet: { flex: 1, borderWidth: 1, borderColor: C.rule, padding: 12, borderRadius: 8, alignItems: "center" },
-  quietText: { color: C.inkSoft, fontSize: 15 },
+  row: { flexDirection: "row", gap: 10, marginTop: 8 },
+  quiet: { flex: 1, borderWidth: 1, borderColor: C.rule, backgroundColor: C.panel, paddingVertical: 13, alignItems: "center" },
+  quietText: { color: C.inkSoft, fontSize: 15, fontWeight: "500" },
 });

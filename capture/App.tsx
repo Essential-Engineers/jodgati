@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import CaptureScreen from "./src/CaptureScreen";
 import Review from "./src/Review";
-import { C } from "./src/theme";
+import { C, NUM } from "./src/theme";
 import { AuthError, flush, getJSON, Lang, loadSettings, Mode, readOutbox, saveSettings, Settings, signIn, t } from "./src/lib";
 
 type Screen = { name: "setup" } | { name: "home" } | { name: "capture"; mode: Mode } | { name: "review"; mode: Mode; result: any } | { name: "stores" };
@@ -100,24 +100,42 @@ export default function App() {
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={styles.home}>
       <StatusBar style="dark" />
-      <Pressable onPress={() => setScreen({ name: "setup" })}>
+      <View style={styles.head}>
         <Text style={styles.brand}>Jodgati</Text>
-        <Text style={styles.soft}>{settings.name}</Text>
-      </Pressable>
-      {(["measure", "markings", "register"] as Mode[]).map((m) => (
-        <Pressable key={m} style={styles.tile} onPress={() => setScreen({ name: "capture", mode: m })}>
-          <Text style={styles.tileTitle}>{t(L, m)}</Text>
-          <Text style={styles.soft}>{t(L, `${m}_sub`)}</Text>
+        <Pressable onPress={() => setScreen({ name: "setup" })} hitSlop={10}>
+          <Text style={styles.link}>{t(L, "switch")}</Text>
         </Pressable>
-      ))}
-      <Pressable style={[styles.tile, styles.tileQuiet]} onPress={() => setScreen({ name: "stores" })}>
-        <Text style={styles.tileTitle}>{t(L, "stores")}</Text>
-      </Pressable>
+      </View>
+      <Text style={styles.who}>{settings.name}</Text>
       {pending > 0 && (
-        <Text style={styles.pending}>
-          {pending} {t(L, "waiting")}
-        </Text>
+        <View style={styles.pending}>
+          <Text style={styles.pendingText}>
+            {pending} {t(L, "waiting")}
+          </Text>
+        </View>
       )}
+      <Text style={styles.section}>{t(L, "photos")}</Text>
+      <View style={styles.list}>
+        {(["markings", "measure", "register"] as Mode[]).map((m) => (
+          <Pressable key={m} style={({ pressed }) => [styles.item, pressed && styles.itemOn]} onPress={() => setScreen({ name: "capture", mode: m })}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemTitle}>{t(L, m)}</Text>
+              <Text style={styles.itemSub}>{t(L, `${m}_sub`)}</Text>
+            </View>
+            <Text style={styles.chev}>›</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Text style={styles.section}>{t(L, "stock")}</Text>
+      <View style={styles.list}>
+        <Pressable style={({ pressed }) => [styles.item, pressed && styles.itemOn]} onPress={() => setScreen({ name: "stores" })}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.itemTitle}>{t(L, "stores")}</Text>
+            <Text style={styles.itemSub}>{t(L, "stores_sub")}</Text>
+          </View>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
+      </View>
     </ScrollView>
   );
 }
@@ -159,14 +177,15 @@ function Setup({ initial, signedOut, onSave }: { initial: Settings | null; signe
   return (
     <ScrollView style={styles.wrap} contentContainerStyle={styles.home} keyboardShouldPersistTaps="handled">
       <Text style={styles.brand}>{t(lang, "setup_title")}</Text>
+      <Text style={styles.who}>{t(lang, "setup_sub")}</Text>
       <View style={styles.langRow}>
         {(["en", "hi", "mr"] as Lang[]).map((l) => (
           <Pressable key={l} style={[styles.chip, lang === l && styles.chipOn]} onPress={() => setLang(l)}>
-            <Text style={[styles.chipText, lang === l && { color: "#fff" }]}>{{ en: "English", hi: "हिन्दी", mr: "मराठी" }[l]}</Text>
+            <Text style={[styles.chipText, lang === l && styles.chipTextOn]}>{{ en: "English", hi: "हिन्दी", mr: "मराठी" }[l]}</Text>
           </Pressable>
         ))}
       </View>
-      <Text style={styles.soft}>{t(lang, "server")}</Text>
+      <Text style={styles.label}>{t(lang, "server")}</Text>
       <TextInput
         style={styles.input}
         value={server}
@@ -185,10 +204,10 @@ function Setup({ initial, signedOut, onSave }: { initial: Settings | null; signe
       {err && <Text style={styles.err}>{err}</Text>}
       {demo === false && (
         <>
-          <Text style={styles.soft}>{t(lang, "email")}</Text>
+          <Text style={styles.label}>{t(lang, "email")}</Text>
           <TextInput style={styles.input} value={email} onChangeText={setEmail} autoCapitalize="none"
             autoComplete="email" keyboardType="email-address" />
-          <Text style={styles.soft}>{t(lang, "passphrase")}</Text>
+          <Text style={styles.label}>{t(lang, "passphrase")}</Text>
           <TextInput style={styles.input} value={password} onChangeText={setPassword} secureTextEntry
             autoCapitalize="none" autoComplete="current-password" onSubmitEditing={login} />
           <Pressable style={styles.btn} onPress={login}>
@@ -196,16 +215,19 @@ function Setup({ initial, signedOut, onSave }: { initial: Settings | null; signe
           </Pressable>
         </>
       )}
-      {demo && users.length > 0 && <Text style={styles.soft}>{t(lang, "who")}</Text>}
+      {demo && users.length > 0 && <Text style={styles.section}>{t(lang, "who")}</Text>}
       {demo &&
         users.map((u) => (
           <Pressable
             key={u.id}
-            style={styles.tile}
+            style={({ pressed }) => [styles.item, styles.itemBox, pressed && styles.itemOn]}
             onPress={() => onSave({ server, userId: u.id, memberId: u.member_id, name: `${u.name}, ${u.member}`, lang })}
           >
-            <Text style={styles.tileTitle}>{u.name}</Text>
-            <Text style={styles.soft}>{u.member}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemTitle}>{u.name}</Text>
+              <Text style={styles.itemSub}>{u.member}</Text>
+            </View>
+            <Text style={styles.chev}>›</Text>
           </Pressable>
         ))}
     </ScrollView>
@@ -222,26 +244,33 @@ function Stores({ settings, onBack, onSignedOut }: { settings: Settings; onBack:
       .catch((e) => (e instanceof AuthError ? onSignedOut() : setLines([])));
   }, [q]);
   return (
-    <View style={[styles.wrap, { paddingTop: 44 }]}>
-      <View style={{ paddingHorizontal: 16, gap: 8 }}>
-        <Pressable onPress={onBack}>
-          <Text style={styles.link}>{t(L, "back")}</Text>
+    <View style={[styles.wrap, { paddingTop: 52 }]}>
+      <View style={{ paddingHorizontal: 20, gap: 12 }}>
+        <Pressable onPress={onBack} hitSlop={10}>
+          <Text style={styles.link}>‹ {t(L, "back")}</Text>
         </Pressable>
         <Text style={styles.brand}>{t(L, "stores")}</Text>
-        <TextInput style={styles.input} placeholder={t(L, "search")} value={q} onChangeText={setQ} />
+        <TextInput style={styles.input} placeholder={t(L, "search")} placeholderTextColor={C.inkFaint} value={q} onChangeText={setQ} />
+        <View style={styles.tableHead}>
+          <Text style={styles.th}>{t(L, "part")}</Text>
+          <Text style={styles.th}>{t(L, "qty")}</Text>
+        </View>
       </View>
       <FlatList
         data={lines}
         keyExtractor={(l) => String(l.id)}
-        contentContainerStyle={{ padding: 16, gap: 6 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}
+        ListEmptyComponent={<Text style={[styles.itemSub, { paddingVertical: 18 }]}>{t(L, "no_stock")}</Text>}
         renderItem={({ item }) => (
-          <View style={[styles.line, item.stale && { opacity: 0.7 }]}>
-            <Text style={styles.lineName}>{item.label}</Text>
-            <Text style={styles.lineQty}>x{item.qty}</Text>
-            <Text style={styles.soft}>
-              {item.days_since} {t(L, "days")}
-              {item.stale ? `, ${t(L, "may_have")}` : ""}
-            </Text>
+          <View style={styles.line}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.lineName}>{item.label}</Text>
+              <Text style={[styles.itemSub, item.stale && { color: C.ochre }]}>
+                {item.days_since} {t(L, "days")}
+                {item.stale ? `, ${t(L, "may_have")}` : ""}
+              </Text>
+            </View>
+            <Text style={[styles.lineQty, NUM]}>{item.qty}</Text>
           </View>
         )}
       />
@@ -250,24 +279,36 @@ function Stores({ settings, onBack, onSignedOut }: { settings: Settings; onBack:
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, backgroundColor: C.steel },
-  home: { padding: 16, paddingTop: 56, gap: 12 },
-  brand: { fontSize: 26, fontWeight: "700", color: C.ink },
+  wrap: { flex: 1, backgroundColor: C.sheet },
+  home: { paddingHorizontal: 20, paddingTop: 56, paddingBottom: 40, gap: 14 },
+  head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
+  brand: { fontSize: 28, fontWeight: "600", color: C.ink, letterSpacing: -0.3 },
+  who: { color: C.inkSoft, fontSize: 15, marginTop: -6, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.ink },
+  section: { marginTop: 10, fontSize: 13, color: C.inkFaint },
+  list: { borderTopWidth: 1, borderTopColor: C.rule },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: C.rule },
+  itemBox: { paddingHorizontal: 14, backgroundColor: C.panel, borderWidth: 1, borderColor: C.rule },
+  itemOn: { backgroundColor: C.steelSoft },
+  itemTitle: { fontSize: 18, fontWeight: "500", color: C.ink },
+  itemSub: { fontSize: 14, color: C.inkFaint, marginTop: 3 },
+  chev: { fontSize: 26, color: C.inkFaint, lineHeight: 28 },
   soft: { color: C.inkSoft, fontSize: 14 },
-  tile: { backgroundColor: C.panel, padding: 18, borderRadius: 10, borderLeftWidth: 5, borderLeftColor: C.enamel },
-  tileQuiet: { borderLeftColor: C.amber },
-  tileTitle: { fontSize: 19, fontWeight: "600", color: C.ink },
-  pending: { backgroundColor: C.amberSoft, padding: 10, borderRadius: 6, color: C.ink },
-  langRow: { flexDirection: "row", gap: 8 },
-  chip: { borderWidth: 1, borderColor: C.rule, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: "#fff" },
+  label: { fontSize: 13, color: C.inkFaint, marginBottom: -6 },
+  pending: { backgroundColor: C.ochreSoft, borderLeftWidth: 3, borderLeftColor: C.ochre, paddingVertical: 10, paddingHorizontal: 12 },
+  pendingText: { color: C.ink, fontSize: 14 },
+  langRow: { flexDirection: "row", gap: 0 },
+  chip: { borderWidth: 1, borderColor: C.rule, marginRight: -1, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: C.panel },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
-  chipText: { fontSize: 15, color: C.ink },
-  input: { backgroundColor: "#fff", borderWidth: 1, borderColor: C.rule, borderRadius: 8, padding: 12, fontSize: 16 },
-  btn: { backgroundColor: C.enamel, padding: 14, borderRadius: 8, alignItems: "center" },
+  chipText: { fontSize: 15, color: C.inkSoft },
+  chipTextOn: { color: "#fff" },
+  input: { backgroundColor: C.panel, borderWidth: 1, borderColor: C.rule, paddingHorizontal: 12, paddingVertical: 11, fontSize: 16, color: C.ink },
+  btn: { backgroundColor: C.steel, paddingVertical: 14, alignItems: "center" },
   btnText: { color: "#fff", fontSize: 16, fontWeight: "500" },
-  err: { color: "#fff", backgroundColor: C.alarm, padding: 10, borderRadius: 6 },
-  link: { color: C.enamel, fontSize: 16 },
-  line: { backgroundColor: C.panel, padding: 12, borderRadius: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 8 },
-  lineName: { fontSize: 16, color: C.ink, flexShrink: 1 },
-  lineQty: { fontSize: 16, fontWeight: "600", color: C.enamel },
+  err: { color: C.alarm, backgroundColor: C.alarmSoft, borderLeftWidth: 3, borderLeftColor: C.alarm, padding: 10, fontSize: 14 },
+  link: { color: C.steel, fontSize: 15, fontWeight: "500" },
+  tableHead: { flexDirection: "row", justifyContent: "space-between", paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: C.ink, marginTop: 4 },
+  th: { fontSize: 13, color: C.inkFaint },
+  line: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.ruleSoft },
+  lineName: { fontSize: 16, color: C.ink },
+  lineQty: { fontSize: 18, fontWeight: "600", color: C.ink, minWidth: 40, textAlign: "right" },
 });
