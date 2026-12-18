@@ -7,6 +7,7 @@ For the current accounts service and its limitations, see [README.md](README.md)
 17 Dec: network map moved from Google Static Maps to a static OpenStreetMap picture with browser-drawn markers (`scripts/osm_basemap.py`). No key, no runtime map calls.
 17 Dec: dashboard redesigned (square sheet, muted palette validated for colour blindness): weekly outcomes chart with hover and table view, fill rate by family, greyscale OSM map of members per area, area table, unmet demand, empty states and plurals.
 18 Dec: Capture app fixed for the accounts service (it got 401 then 403). It signs in with email and passphrase and sends the session as a bearer token. Markings, measure and register-photo routes now run in the accounts app, bound to the signed-in user, with role checks and a rate limit. An expired session keeps queued photos. The "Ask nearby" chat hand-off shows only in the demo.
+18 Dec: vision calls can go through OpenRouter (`OPENROUTER_API_KEY`, model `anthropic/claude-opus-5.5`, fallback `anthropic/claude-sonnet-5.5`); the Anthropic route is unchanged. Live reads still need `AI_MODE=live`.
 
 Updated with every commit. IDs refer to the SRS (kept outside this repo). Plan: `BUILD_PLAN.md`.
 

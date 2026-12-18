@@ -18,7 +18,12 @@ import os
 from pathlib import Path
 
 FIXTURES = Path(__file__).parent / "fixtures"
-MODEL = os.environ.get("JODGATI_VISION_MODEL", "claude-opus-5-5")
+# OpenRouter (OPENROUTER_API_KEY) serves Claude through its Anthropic-compatible endpoint, with
+# its own model ids and fallback list; otherwise the Anthropic API is called directly.
+OPENROUTER = "https://openrouter.ai/api"  # the SDK appends /v1/messages
+OPENROUTER_FALLBACK = os.environ.get("JODGATI_VISION_FALLBACK", "anthropic/claude-sonnet-5.5")
+MODEL = os.environ.get("JODGATI_VISION_MODEL") or (
+    "anthropic/claude-opus-5.5" if os.environ.get("OPENROUTER_API_KEY") else "claude-opus-5-5")
 MAX_SIDE = 1800  # px; keeps uploads small and well under the API image limit
 _FAILED: set[str] = set()  # image keys whose live call failed in this process; not retried
 
@@ -105,8 +110,8 @@ def _prepare(data: bytes, path: str) -> tuple[str, str]:
 def _live_allowed() -> bool:
     if os.getenv("AI_MODE", "replay") == "replay" or os.getenv("JODGATI_FIXTURES_ONLY") == "1":
         return False
-    return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
-                or os.environ.get("ANTHROPIC_PROFILE"))
+    return bool(os.environ.get("OPENROUTER_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+                or os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("ANTHROPIC_PROFILE"))
 
 
 def run(task: str, image_path: str) -> dict | None:
@@ -133,13 +138,18 @@ def _call(task: str, data: bytes, image_path: str) -> dict | None:
     import anthropic
 
     media, b64 = _prepare(data, image_path)
-    client = anthropic.Anthropic(timeout=30.0, max_retries=1)  # a demo cannot wait minutes
+    key = os.environ.get("OPENROUTER_API_KEY")
+    if key:
+        client = anthropic.Anthropic(base_url=OPENROUTER, api_key=key, timeout=30.0, max_retries=1)
+        route = {"extra_body": {"fallbacks": [{"model": OPENROUTER_FALLBACK}]}}
+    else:
+        client = anthropic.Anthropic(timeout=30.0, max_retries=1)  # a demo cannot wait minutes
+        route = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
     try:
         resp = client.beta.messages.create(
             model=MODEL,
             max_tokens=8000,
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **route,
             output_config={"effort": "low", "format": {"type": "json_schema", "schema": SCHEMAS[task]}},
             messages=[{
                 "role": "user",
@@ -166,5 +176,9 @@ def _call(task: str, data: bytes, image_path: str) -> dict | None:
         return None
     try:
         return json.loads(text)
-    except json.JSONDecodeError:
-        return None
+    except json.JSONDecodeError:  # a gateway may wrap the JSON in a code fence
+        start, end = text.find("{"), text.rfind("}")
+        try:
+            return json.loads(text[start:end + 1]) if start >= 0 else None
+        except json.JSONDecodeError:
+            return None
