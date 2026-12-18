@@ -64,6 +64,14 @@ const S: Record<string, Record<Lang, string>> = {
   saved_offline: { en: "No network. Saved, will upload when online.", hi: "नेटवर्क नहीं। सेव है, ऑनलाइन होते ही अपलोड होगा।", mr: "नेटवर्क नाही. सेव्ह केले, ऑनलाइन झाल्यावर अपलोड होईल." },
   retake: { en: "Retake", hi: "फिर से लें", mr: "पुन्हा घ्या" },
   read_as: { en: "Read as", hi: "पढ़ा गया", mr: "वाचले" },
+  ask_title: { en: "Ask nearby for this part", hi: "यह पार्ट पास में पूछें", mr: "हा पार्ट जवळ विचारा" },
+  how_many: { en: "How many", hi: "कितने", mr: "किती" },
+  line_stopped: { en: "Line stopped", hi: "लाइन बंद", mr: "लाइन बंद" },
+  yes: { en: "Yes", hi: "हाँ", mr: "हो" },
+  no: { en: "No", hi: "नहीं", mr: "नाही" },
+  ask_send: { en: "Ask nearby", hi: "पास में पूछें", mr: "जवळ विचारा" },
+  ask_sent: { en: "Request sent to nearby suppliers. Offers appear in Find a part on the Jodgati website.", hi: "पास के सप्लायरों को अनुरोध भेजा। ऑफ़र जोड़गति वेबसाइट पर Find a part में दिखेंगे।", mr: "जवळच्या सप्लायरना विनंती पाठवली. ऑफर जोडगती वेबसाइटवर Find a part मध्ये दिसतील." },
+  not_requester: { en: "This account cannot ask for parts. Use a factory account.", hi: "यह खाता पार्ट नहीं मांग सकता। फ़ैक्टरी खाते का उपयोग करें।", mr: "हे खाते पार्ट मागू शकत नाही. फॅक्टरी खाते वापरा." },
   ask_nearby: { en: "Ask nearby (continue in chat)", hi: "पास में पूछें (चैट में आगे)", mr: "जवळ विचारा (चॅटमध्ये पुढे)" },
   sent_to_chat: { en: "Sent to your chat. Confirm the part there.", hi: "आपकी चैट में भेजा। वहीं पार्ट की पुष्टि करें।", mr: "तुमच्या चॅटमध्ये पाठवले. तिथे पार्टची खात्री करा." },
   save_lines: { en: "Save lines", hi: "लाइनें सेव करें", mr: "ओळी सेव्ह करा" },
@@ -121,6 +129,26 @@ export async function postJSON(settings: Conn, path: string, body?: any) {
   });
   check(r);
   return r.json();
+}
+
+/** Ask nearby suppliers for the part a photo identified: create the request, then send it (same API as the website). */
+export async function askNearby(settings: Settings, marking: string, qty: number, lineDown: boolean) {
+  const post = async (path: string, body?: any) => {
+    const r = await fetch(`${settings.server}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth(settings) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (r.status === 401) throw new AuthError("401");
+    if (!r.ok) {
+      const detail = await r.json().then((j: any) => j.detail, () => null);
+      throw new Error(r.status === 403 ? "403" : typeof detail === "string" ? detail : `${r.status}`);
+    }
+    return r.json();
+  };
+  const req = await post("/api/requests", { user_id: settings.userId, marking, qty, urgency: lineDown ? "line_down" : "planned" });
+  await post(`/api/requests/${req.id}/confirm`);
+  return req.id as number;
 }
 
 /** Sign in to the accounts app. Returns the session token and who is signed in. */

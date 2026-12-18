@@ -1,9 +1,9 @@
-// Server results for confirm or retake (CA-5, CA-7). Identification is confirmed in chat,
-// where the request is made (CA-10); register rows are saved here after review.
+// Server results for confirm or retake (CA-5, CA-7). A signed-in factory asks nearby from a markings read;
+// the demo hands off to chat (CA-10). Register rows are saved here after review.
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { C } from "./theme";
-import { AuthError, Mode, postJSON, Settings, t } from "./lib";
+import { askNearby, AuthError, Mode, postJSON, Settings, t } from "./lib";
 
 export default function Review({
   mode,
@@ -43,6 +43,49 @@ export default function Review({
     const r = await call(`/api/stock/import/${result.id}/commit`);
     if (r) setNote(`${r.saved} OK, ${r.review} ${t(L, "needs_review")}`);
   }
+
+  // Signed-in factories send the request from here; the website then shows the offers.
+  const [qty, setQty] = useState("1");
+  const [lineDown, setLineDown] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  async function send(marking: string) {
+    setBusy(true);
+    try {
+      await askNearby(settings, marking, Math.max(1, parseInt(qty, 10) || 1), lineDown);
+      setSent(true);
+      setNote(t(L, "ask_sent"));
+    } catch (e: any) {
+      if (e instanceof AuthError) onSignedOut();
+      else setNote(e.message === "403" ? t(L, "not_requester") : e.message || t(L, "server_error"));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const askForm = (marking: string) => (
+    <View style={styles.form}>
+      <Text style={styles.formTitle}>{t(L, "ask_title")}</Text>
+      <View style={styles.formRow}>
+        <Text style={styles.formLabel}>{t(L, "how_many")}</Text>
+        <TextInput style={styles.qty} keyboardType="number-pad" maxLength={4} value={qty} onChangeText={setQty} editable={!sent} />
+      </View>
+      <View style={styles.formRow}>
+        <Text style={styles.formLabel}>{t(L, "line_stopped")}</Text>
+        <View style={{ flexDirection: "row" }}>
+          {[true, false].map((v) => (
+            <Pressable key={String(v)} disabled={sent} style={[styles.seg, lineDown === v && styles.segOn]} onPress={() => setLineDown(v)}>
+              <Text style={[styles.segText, lineDown === v && { color: "#fff" }]}>{t(L, v ? "yes" : "no")}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      {!sent && (
+        <Pressable style={[styles.btn, busy && { opacity: 0.5 }]} disabled={busy} onPress={() => send(marking)}>
+          <Text style={styles.btnText}>{t(L, "ask_send")}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
 
   const ask = (text: string) =>
     demo ? (
@@ -90,7 +133,7 @@ export default function Review({
             </Text>
           ))}
         </View>
-        {ask(result.text)}
+        {demo ? ask(result.text) : askForm(result.text)}
       </>
     );
   } else {
@@ -143,5 +186,13 @@ const styles = StyleSheet.create({
   btnText: { color: "#fff", fontSize: 16, fontWeight: "500" },
   row: { flexDirection: "row", gap: 10, marginTop: 8 },
   quiet: { flex: 1, borderWidth: 1, borderColor: C.rule, backgroundColor: C.panel, paddingVertical: 13, alignItems: "center" },
+  form: { marginTop: 8, borderTopWidth: 1, borderTopColor: C.ink, paddingTop: 12, gap: 10 },
+  formTitle: { fontSize: 17, fontWeight: "600", color: C.ink },
+  formRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  formLabel: { fontSize: 16, color: C.inkSoft },
+  qty: { width: 72, borderWidth: 1, borderColor: C.rule, backgroundColor: C.panel, paddingVertical: 8, textAlign: "center", fontSize: 18, color: C.ink },
+  seg: { borderWidth: 1, borderColor: C.rule, marginLeft: -1, paddingHorizontal: 18, paddingVertical: 8, backgroundColor: C.panel },
+  segOn: { backgroundColor: C.ink, borderColor: C.ink },
+  segText: { fontSize: 15, color: C.inkSoft },
   quietText: { color: C.inkSoft, fontSize: 15, fontWeight: "500" },
 });

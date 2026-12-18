@@ -199,6 +199,12 @@ def test_capture_app_signs_in_with_a_bearer_token_and_uploads_photos(client):
     read = client.post("/api/identify/markings", headers=bearer, data={"user_id": actor["user_id"]},
                        files={"file": ("p.jpg", photo)})
     assert read.json()["text"] == "6205-2RS1/C3"
+    # the factory asks nearby straight from the read, as the phone's Ask nearby button does
+    req = client.post("/api/requests", headers=bearer, json={"user_id": actor["user_id"], "marking": read.json()["text"],
+                                                             "qty": 2, "urgency": "line_down"})
+    assert req.is_success, req.text
+    assert client.post(f"/api/requests/{req.json()['id']}/confirm", headers=bearer).is_success
+    assert client.post("/api/requests", headers=bearer, json={"user_id": other["user_id"], "marking": "6205-2RS1 C3"}).status_code == 403
     assert client.post("/api/identify/markings", headers=bearer, data={"user_id": other["user_id"]},
                        files={"file": ("p.jpg", photo)}).status_code == 403
     assert client.post("/api/stock/register-photo", headers=bearer, data={"member_id": other["member_id"]},
