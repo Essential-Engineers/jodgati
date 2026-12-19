@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Session } from "./App";
+import type useInbox from "./useInbox";
+import type { Alert } from "./useInbox";
 import { get, post, simDate, simTime } from "./api";
 import Network, { mapsLink } from "./Network";
 import Search, { formatRs } from "./Search";
@@ -29,7 +31,7 @@ function Pickup({ id, user, done, label }: { id: number; user: number; done: () 
   </form>;
 }
 
-function Reply({ user, alert, done }: { user: number; alert: any; done: () => void }) {
+function Reply({ user, alert, done }: { user: number; alert: Alert; done: () => void }) {
   const [error, setError] = useState("");
   async function reply(kind: string) {
     try {
@@ -39,31 +41,28 @@ function Reply({ user, alert, done }: { user: number; alert: any; done: () => vo
     } catch (e: any) { setError(e.message); }
   }
   return <div className="supplier">
-    <strong>Request #{alert.request_id}</strong>
+    <strong>{alert.emergency && <span className="urgent-label">Emergency · Line stopped</span>} Request #{alert.request_id}</strong>
     <p>{alert.part} × {alert.qty} · {alert.area}</p>
+    <small>Needed by {simDate(alert.deadline)}, {simTime(alert.deadline)} IST</small>
+    {alert.can_share && <p>Offer surplus stock to help restart this line. Agree terms directly before pickup. Stock leaves inventory when you verify collection.</p>}
     <div className="actions">
-      <button onClick={() => reply("have")}>Have it</button>
+      {alert.can_share && <button onClick={() => reply("share")}>Share spare</button>}
+      <button className={alert.can_share ? "quiet" : ""} onClick={() => reply("have")}>{alert.can_share ? "Offer for sale" : "Have it"}</button>
       <button className="quiet" onClick={() => reply("no")}>Don’t have</button>
     </div>
     {error && <p role="alert">{error}</p>}
   </div>;
 }
 
-export function Inbox({ user }: { user: number }) {
-  const [data, setData] = useState<any>();
-  const [error, setError] = useState("");
-  const load = () => get("/api/inbox?user_id=" + user)
-    .then(r => { setData(r); setError(""); }).catch(e => setError(e.message));
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, 2000);
-    return () => clearInterval(timer);
-  }, [user]);
+export function Inbox({ user, data, load }: {
+  user: number; data: ReturnType<typeof useInbox>["data"]; load: () => void;
+}) {
   const alerts = data?.alerts;
   return <div className="panel">
-    {error && <p role="alert">{error}</p>}
-    {alerts?.map((a: any) => <Reply key={a.id} user={user} alert={a} done={load} />)}
-    {data?.holds.map((d: any) => <div key={d.id} className="supplier">
+    {!data && <p>Checking requests…</p>}
+    {alerts?.map(a => <Reply key={a.id} user={user} alert={a} done={load} />)}
+    {data?.holds.map(d => <div key={d.id} className="supplier">
+      {d.type === "share" && <small>Factory share · Pickup pending</small>}
       <strong>{d.part} × {d.qty} · {d.buyer}</strong>
       <p>Reserved until {simDate(d.expires)}, {simTime(d.expires)} IST. Ask the collector for the code.</p>
       <Pickup id={d.id} user={user} done={load}
@@ -76,6 +75,7 @@ function Offer({ item, first, reserve }: { item: any; first: boolean; reserve: (
   const [ack, setAck] = useState(false);
   return <div className="offer">
     <b>{item.pending ? "Tentative · Approval pending" : item.name}</b>
+    {item.type === "share" && <p>Factory share · Agree terms with the factory before pickup.</p>}
     {first && <strong>{item.late ? "Fastest available, misses deadline" : "Fastest confirmed offer"}</strong>}
     <p>Exact · {item.evidence} × {item.quantity}</p>
     <p>{item.prep} min preparation + {item.travel} min travel {item.pending && `+ ${item.approval} min approval`}</p>
@@ -188,16 +188,18 @@ export default function Live({ actor, lang }: { actor: Session; lang: string }) 
           </div>}
           <fieldset disabled={busy}>
             {state === "IDENTIFIED" && <>
-              <h3>Confirm the bearing marking</h3>
+              <h3>Confirm the replacement part</h3>
               <p>{req.label}</p>
-              <p>Check the number, seal and clearance on the part or box. Suppliers will see the quantity and area.</p>
+              <p>Check the code, dimensions and grade against the original part. Suppliers will see the marking, quantity and area.</p>
               <button className="primary" onClick={() => action(path + "/confirm")}>{t[0]}</button>
               <button className="quiet" onClick={() => action(path + "/cancel", { user_id: user, kind: "cancel" }, true)}>Edit details</button>
               <button className="quiet" onClick={() => action(path + "/cancel", { user_id: user, kind: "cancel" })}>Discard</button>
             </>}
             {open && <>
               <h3>{req.asked ? "Contacted " + req.asked + " suppliers" : "No matching suppliers found"}</h3>
-              {!req.asked && <p>No eligible stock was listed when the search ran. Cancel and retry when new stock is available.</p>}
+              {!req.asked && <p>{req.urgency === "line_down"
+                ? "No match yet. We’ll alert newly eligible businesses until the deadline."
+                : "No eligible stock was listed. Retry when new stock is available."}</p>}
               {!!req.asked && !req.offers.confirmed.length && <p>Waiting for a confirmed offer.</p>}
               {req.offers.confirmed.map((o: any, i: number) =>
                 <Offer key={o.id} item={o} first={!i} reserve={ack => action(path + "/accept", { offer_id: o.id, acknowledge: ack })} />)}
@@ -205,6 +207,7 @@ export default function Live({ actor, lang }: { actor: Session; lang: string }) 
             </>}
             {state === "ACCEPTED" && <>
               <h3>{req.qty} reserved · {deal.holder}</h3>
+              {deal.type === "share" && <p>Factory share · Confirm the handover terms with the factory.</p>}
               <p>{deal.pickup}, {deal.area} · <a href={"tel:" + deal.phone}>{deal.phone}</a></p>
               <a className="map-link" target="_blank" rel="noreferrer" href={mapsLink(deal.pickup + ", " + deal.area)}>Open pickup in Google Maps</a>
               <p>Collect by {simDate(deal.expires)}, {simTime(deal.expires)} IST. Share the code at pickup.</p>

@@ -7,7 +7,7 @@ from sqlalchemy import select
 
 from jodgati.api.main import app
 from jodgati.core.areas import AREAS
-from jodgati.core.models import Account, LoginSession, SessionLocal, init_db
+from jodgati.core.models import Account, Event, LoginSession, SessionLocal, init_db
 from jodgati.manage import reviewer
 
 PASSWORD = "a strong test password 2026"
@@ -105,14 +105,22 @@ def test_secure_and_limited(client, monkeypatch):
         assert r.status_code == (400 if i < 8 else 429)
 
 
-def test_account_isolation_and_reservation(client):
+@pytest.mark.parametrize("stock, wanted", [
+    (PART, PART), ("Nut M8", "M8 nut"), ("Hex bolt M10 x 40 mm 8.8", "M10×40 hex bolt 8.8"),
+    ("OEM Siemens 3RT2016-1BB41", "OEM SIEMENS 3RT2016-1BB41"),
+    ("B-42", "B42"), ("35x52x7 TC", "TC 35*52*7"), ("08B-1", "08B-1"),
+])
+def test_account_isolation_and_reservation(client, stock, wanted):
     buyer = client
     register(buyer, "buyer")
     seller = TestClient(app)
     register(seller, "seller")
     assert seller.post("/api/account/pickup", json=PICKUP).is_success
-    assert seller.post("/api/stock", json={"qty": 4, "marking": PART}).is_success
+    assert seller.post("/api/stock", json={"qty": 4, "marking": stock}).is_success
     assert seller.post("/api/stock", json={"qty": 5, "marking": "6205"}).status_code == 422
+    mismatch = {"qty": 3, "family": "NUT", "marking": "Bolt M8x40"}
+    assert seller.post("/api/stock", json=mismatch).status_code == 422
+    assert buyer.post("/api/requests", json=dict(mismatch, user_id=1)).status_code == 422
     line = seller.get("/api/stock?member_id=2").json()["lines"][0]
     imp = seller.post("/api/stock/import", data={"member_id": 2},
                       files={"file": ("a.csv", b"Part,Qty\n6205,2")}).json()
@@ -136,17 +144,24 @@ def test_account_isolation_and_reservation(client):
     assert sum(x["count"] for x in areas.json()["areas"]) == 1 and PICKUP["phone"] not in areas.text
     assert buyer.get("/api/stock?member_id=2").status_code == 403
     url = "/api/requests"
-    payload = {"user_id": 1, "marking": PART, "qty": 2}
+    payload = {"user_id": 1, "marking": wanted, "qty": 2}
     assert seller.post(url, json=payload).status_code == 403
     url += "/" + str(buyer.post(url, json=payload).json()["id"])
     assert seller.get(url).status_code == 403
     assert buyer.post(url + "/confirm").is_success
     inbox = seller.get("/api/inbox?user_id=2").json()
-    bid = inbox["alerts"][0]["id"]
-    assert seller.post(f"/api/broadcasts/{bid}/reply", json={"user_id": 2, "kind": "have"}).is_success
+    alert = inbox["alerts"][0]
+    assert alert["emergency"] and alert["can_share"] and alert["deadline"]
+    bid = alert["id"]
+    kind = "share" if wanted == "M8 nut" else "have"
+    assert seller.post(f"/api/broadcasts/{bid}/reply", json={"user_id": 2, "kind": kind}).is_success
+    assert buyer.get(url).json()["offers"]["confirmed"][0]["type"] == ("share" if kind == "share" else "sell")
     assert PICKUP["phone"] not in buyer.get(url).text
     hold = buyer.post(url + "/accept", json={"offer_id": bid}).json()
     assert buyer.get(url).json()["deal"]["phone"] == PICKUP["phone"]
+    if kind == "share":
+        assert buyer.get(url).json()["deal"]["type"] == "share"
+        assert seller.get("/api/inbox?user_id=2").json()["holds"][0]["type"] == "share"
     assert seller.post("/api/account/pickup", json=dict(PICKUP, pickup="New gate")).status_code == 409
     assert "code" not in seller.get("/api/inbox?user_id=2").text
     path = f"/api/deals/{hold['deal_id']}/"
@@ -156,6 +171,38 @@ def test_account_isolation_and_reservation(client):
         assert buyer.post(path + action, json={"user_id": 1}).is_success
     assert buyer.get(url).json()["status"] == "CLOSED"
     assert not seller.post("/api/account/pickup", json=dict(PICKUP, pickup="New gate")).json()["approved"]
+
+
+def test_emergency_rechecks_factory_surplus_after_approval(client):
+    register(client, "plant")
+    other = TestClient(app)
+    register(other, "neighbor")
+    other.post("/api/account/pickup", json=PICKUP).raise_for_status()
+    other.post("/api/stock", json={"marking": "Nut M8", "qty": 4}).raise_for_status()
+    line = other.get("/api/stock?member_id=2").json()["lines"][0]
+    path = f"/api/stock/{line['id']}"
+    other.patch(path, json={"minimum_keep": 3}).raise_for_status()
+    reviewer("plant@example.org", True)
+    client.post("/api/auth/login", json=credentials("plant")).raise_for_status()
+    body = {"user_id": 1, "marking": "Nut M8", "qty": 2, "urgency": "line_down"}
+    rid = client.post("/api/requests", json=body).json()["id"]
+    url = f"/api/requests/{rid}"
+    client.post(url + "/confirm").raise_for_status()
+    client.post("/api/members/2/vouch", json=PICKUP).raise_for_status()
+    inbox = "/api/inbox?user_id=2"
+    assert other.get(inbox).json()["alerts"] == []
+    for keep in (2, 1):
+        other.patch(path, json={"minimum_keep": keep}).raise_for_status()
+    assert len(other.get(inbox).json()["alerts"]) == 1
+    assert client.get(url).json()["asked"] == 1
+    client.post(url + "/cancel", json={"user_id": 1, "kind": "cancel"}).raise_for_status()
+    assert not other.get(inbox).json()["alerts"]
+    rid = client.post("/api/requests", json=dict(body, urgency="planned")).json()["id"]
+    client.post(f"/api/requests/{rid}/confirm").raise_for_status()
+    alert = other.get(inbox).json()["alerts"][0]
+    assert not alert["can_share"] and not alert["emergency"]
+    reply = f"/api/broadcasts/{alert['id']}/reply"
+    assert other.post(reply, json={"user_id": 2, "kind": "share"}).status_code == 400
 
 
 def test_network_map_is_static_and_shows_area_centres_only(client):
@@ -219,3 +266,27 @@ def test_capture_app_signs_in_with_a_bearer_token_and_uploads_photos(client):
     assert client.post("/api/identify/measure", headers=bearer, files={"file": ("m.jpg", b"x")}).status_code == 429
     assert client.post("/api/auth/logout", headers=bearer).is_success
     assert client.get("/api/auth/me", headers=bearer).status_code == 401
+
+
+def test_only_sole_reviewer_can_confirm_own_factory(client):
+    register(client)
+    client.post("/api/account/pickup", json=PICKUP).raise_for_status()
+    url = "/api/members/1/vouch"
+    body = dict(PICKUP, self_approve=True)
+    assert client.post(url, json=body).status_code == 403
+    reviewer("owner@example.org", True)
+    client.post("/api/auth/login", json=credentials()).raise_for_status()
+    assert client.get("/api/approvals").json()[0]["own"]
+    assert client.post(url, json=PICKUP).status_code == 403
+    assert client.post(url, json=dict(body, pickup="Old address")).status_code == 409
+    register(TestClient(app), "second")
+    reviewer("second@example.org", True)
+    assert client.get("/api/approvals").json() == []
+    assert client.post(url, json=body).status_code == 403
+    reviewer("second@example.org", False)
+    for _ in range(2):
+        client.post(url, json=body).raise_for_status()
+    assert client.get("/api/auth/me").json()["approved"]
+    with SessionLocal() as s:
+        event = s.scalars(select(Event).filter_by(type="VOUCHED")).one()
+        assert event.payload == {"reviewer": 1, "self_approved": True}

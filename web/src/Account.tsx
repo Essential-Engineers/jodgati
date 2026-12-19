@@ -4,6 +4,13 @@ import { Password, type Result } from "./Auth";
 import type { Session } from "./App";
 
 export function SupplierStatus({ actor }: { actor: Session }) {
+  if (actor.business_type === "factory") return <p className="notice">
+    {actor.approved ? <>You can share surplus during emergencies. Set <b>Keep for us</b> in <a href="#stores">Inventory</a> to protect stock for your own line.</>
+      : actor.phone && actor.roles.includes("admin")
+        ? <>Pickup details submitted. Check <a href="#review">Review</a> to approve your factory if you’re the only reviewer. Otherwise another reviewer must approve it.</>
+      : actor.phone ? "Factory sharing is pending reviewer approval. You can prepare your inventory now."
+      : <>To share spares in an emergency, <a href="#account">submit factory pickup details</a> for review and list spare parts in Inventory.</>}
+  </p>;
   if (actor.approved) return <p>Approved supplier · {actor.area}</p>;
   return <p className="notice">{actor.phone
     ? "Pickup details submitted. A reviewer must approve your business before it receives requests."
@@ -32,7 +39,8 @@ export default function Account({ actor, update }: {
       } catch (e: any) { setError(e.message); }
       finally { setBusy(false); }
     }}>
-      <h2>Supplier details</h2>
+      <h2>{actor.business_type === "factory" ? "Factory sharing" : "Supplier details"}</h2>
+      {actor.business_type === "factory" && <small>After approval you can help other factories by sharing spare parts when a line stops.</small>}
       <p>{actor.business} · {actor.area} · {actor.business_type}</p>
       {actor.phone && <SupplierStatus actor={actor} />}
       <small>Only reviewers and buyers with an active reservation see your pickup address and phone number.
@@ -70,8 +78,8 @@ export default function Account({ actor, update }: {
   </div>;
 }
 
-type Candidate = { id: number; business: string; email: string; area: string; phone: string; pickup: string };
-export function Approvals() {
+type Candidate = { own: boolean; id: number; business: string; email: string; area: string; phone: string; pickup: string };
+export function Approvals({ onApproved }: { onApproved: () => void }) {
   const [rows, setRows] = useState<Candidate[]>();
   const [error, setError] = useState("");
   const load = () => get<Candidate[]>("/api/approvals").then(r => { setRows(r); setError(""); }).catch(e => setError(e.message));
@@ -84,12 +92,16 @@ export function Approvals() {
       <b>{r.business} · {r.area}</b>
       <p>{r.email} · {r.phone} · {r.pickup}</p>
       <button onClick={async () => {
-        if (!confirm("Have you independently verified this business, phone and pickup address?")) return;
+        const question = r.own
+          ? "Confirm your factory’s phone and pickup address? This self-approval will be logged."
+          : "Have you independently verified this business, phone and pickup address?";
+        if (!confirm(question)) return;
         try {
-          await post("/api/members/" + r.id + "/vouch", { pickup: r.pickup, phone: r.phone });
+          await post("/api/members/" + r.id + "/vouch", { pickup: r.pickup, phone: r.phone, self_approve: r.own });
+          if (r.own) onApproved();
           await load();
         } catch (e: any) { setError(e.message); }
-      }}>Approve supplier</button>
+      }}>{r.own ? "Approve my factory" : "Approve supplier"}</button>
     </div>)}
   </section>;
 }

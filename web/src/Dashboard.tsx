@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { get, simDate, simTime } from "./api";
 import "./dashboard.css";
 
-const FAMILY: Record<string, string> = {
-  "BRG-DGBB": "Ball bearings", "SEAL-RSS": "Oil seals", VBELT: "V-belts", CHAIN: "Roller chain",
-};
+import { families } from "./PartField";
+
+const FAMILY = Object.fromEntries(families.map(f => [f.id, f.label]));
 const TYPES: [string, string, string][] = [
   ["factory", "factory", "factories"], ["dealer", "dealer", "dealers"],
   ["repair", "repair shop", "repair shops"], ["association", "association", "associations"],

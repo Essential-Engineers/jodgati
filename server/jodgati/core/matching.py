@@ -125,7 +125,7 @@ def category_members(s: Session, spec_id: str, requester: Member, kinds: tuple[s
     fam = FAMILY_OF.get(Spec.parse(spec_id).family)
     out = []
     for m in s.scalars(select(Member).where(Member.type.in_(kinds), Member.status == "active")).all():
-        if not m.vouched_by or m.id == requester.id or (fam and fam not in (m.categories or [])):
+        if not fam or not m.vouched_by or m.id == requester.id or fam not in (m.categories or []):
             continue
         km = haversine_km(requester.lat, requester.lon, m.lat, m.lon)
         mins = drive_minutes(km)

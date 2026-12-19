@@ -2,13 +2,9 @@ import { useEffect, useState } from "react";
 import type { Session } from "./App";
 import { get, patch, post, postForm } from "./api";
 
-const FAMILIES = [
-  { id: "", label: "All parts" },
-  { id: "BRG-DGBB", label: "Bearings" },
-  { id: "SEAL-RSS", label: "Oil seals" },
-  { id: "VBELT", label: "V-belts" },
-  { id: "CHAIN", label: "Chain" },
-];
+import PartField, { families, partDetails } from "./PartField";
+
+const FAMILIES = [{ id: "", label: "All parts" }, ...families];
 
 const REASON: Record<string, string> = {
   no_match: "Not recognised",
@@ -25,6 +21,7 @@ const REASON: Record<string, string> = {
 export default function Stores({ actor }: { actor: Session }) {
   const memberId = actor.member_id;
   const [busy, setBusy] = useState(false);
+  const [entry, setEntry] = useState(0);
   const [data, setData] = useState<any>(null);
   const [q, setQ] = useState("");
   const [family, setFamily] = useState("");
@@ -76,8 +73,8 @@ export default function Stores({ actor }: { actor: Session }) {
     load();
   }
 
-  async function setQty(id: number, qty: number) {
-    try { await patch(`/api/stock/${id}`, { qty }); }
+  async function setQty(id: number, qty: number, field = "qty") {
+    try { await patch(`/api/stock/${id}`, { [field]: qty }); }
     catch (e: any) { setMsg(e.message); setData(null); }
     load();
   }
@@ -101,18 +98,19 @@ export default function Stores({ actor }: { actor: Session }) {
         const data = new FormData(form);
         setBusy(true);
         try {
-          await post("/api/stock", { marking: data.get("marking"), qty: Number(data.get("qty")) });
+          await post("/api/stock", { ...partDetails(form), qty: Number(data.get("qty")) });
           form.reset();
+          setEntry(n => n + 1);
           setQ(""); setFamily("");
           setMsg("Quantity saved.");
           if (!q && !family) await load();
         } catch (e: any) { setMsg(e.message); }
         finally { setBusy(false); }
       }}>
-        <label>Bearing marking<input name="marking" maxLength={100} required placeholder="e.g. 6205-2RS1 C3" /></label>
+        <PartField inventory key={entry} />
         <label>Total on hand<input type="number" required name="qty" min={1} max={1000000} /></label>
         <button disabled={busy}>Set quantity</button>
-        <small style={{width:"100%"}}>Enter the full marking, including seal and clearance. Saving replaces the quantity for this marking.</small>
+        <small style={{width:"100%"}}>Saving replaces the quantity for this specification.</small>
       </form>
       <div className="stores-head">
         <div className="uploads">
@@ -224,14 +222,15 @@ export default function Stores({ actor }: { actor: Session }) {
               <th scope="col">Part</th>
               <th scope="col">Qty</th>
               <th scope="col">Reserved</th>
-              <th scope="col">Keep</th>
+              <th scope="col">Keep for us</th>
+              <th scope="col">Available</th>
               <th scope="col">Last confirmed</th>
               <th scope="col">Written as</th>
             </tr>
           </thead>
           <tbody>
-            {data && !data.lines.length && <tr><td colSpan={6}>{q || family ?
-              "No parts match this filter." : "Your inventory is empty. Add a bearing or import a sheet with Part and Qty columns."}</td></tr>}
+            {data && !data.lines.length && <tr><td colSpan={7}>{q || family ?
+              "No parts match this filter." : "Your inventory is empty. Add a part or import a sheet with Part and Qty columns."}</td></tr>}
             {data?.lines.map((l: any) => (
               <tr key={l.id} className={l.stale ? "stale" : ""}>
                 <td>{l.label}</td>
@@ -250,7 +249,13 @@ export default function Stores({ actor }: { actor: Session }) {
                   />
                 </td>
                 <td>{l.reserved_qty}</td>
-                <td>{l.minimum_keep || "-"}</td>
+                <td><input required type="number" min={0} max={l.qty - l.reserved_qty}
+                  key={l.minimum_keep} defaultValue={l.minimum_keep}
+                  aria-label={`Keep for us: ${l.label}`} onBlur={e => {
+                    if (!e.currentTarget.checkValidity()) e.currentTarget.value = String(l.minimum_keep);
+                    else if (+e.target.value !== l.minimum_keep) setQty(l.id, +e.target.value, "minimum_keep");
+                  }} /></td>
+                <td>{l.qty - l.minimum_keep - l.reserved_qty}</td>
                 <td>{l.stale ? `${l.days_since} days ago, shown as "may have"` : `${l.days_since} days ago`}</td>
                 <td className="raw">{l.raw_texts.join(" / ")}</td>
               </tr>

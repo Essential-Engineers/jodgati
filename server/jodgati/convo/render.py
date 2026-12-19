@@ -9,8 +9,12 @@ from .i18n import strings, t
 
 
 def part_label(lang: str, spec_id: str) -> str:
+    from ..ident.spares import FASTENERS
+
     fam = Spec.parse(spec_id).family
     name = display(spec_id)
+    if fam in FASTENERS or fam == "OEM":
+        return name
     for prefix in ("Oil seal ", "V-belt ", "Chain "):
         if name.startswith(prefix):
             name = name[len(prefix):]
