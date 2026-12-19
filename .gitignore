@@ -20,3 +20,14 @@ server/data/
 .env.*
 !.env.example
 recordings/
+video/
+
+# Internal working notes (kept locally, not published)
+BUILD_PLAN.md
+BUILD_STATUS.md
+graphify-out/
+AGENTS.md
+CLAUDE.md
+.claude/
+# Photo-reading results saved by local runs (the tracked fixtures stay)
+server/jodgati/vision/fixtures/*.json

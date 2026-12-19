@@ -84,7 +84,7 @@ To present live instead, run `JODGATI_DATA=server/data/rehearsal server/.venv/bi
 
 ## Development checks
 
-From `web/`, run `npm ci && npm run build`. For local UI changes run `npm run dev` alongside the API. From `server/`, run `uv run --frozen pytest` and `uv run ruff check .`. Account and map regression tests live in `tests/test_accounts.py` and use a mock Maps response. Earlier prototype milestones are archived in [BUILD_STATUS.md](BUILD_STATUS.md).
+From `web/`, run `npm ci && npm run build`. For local UI changes run `npm run dev` alongside the API. From `server/`, run `uv run --frozen pytest` and `uv run ruff check .`. Account and map regression tests live in `tests/test_accounts.py` and use a mock Maps response.
 
 ## License
 
