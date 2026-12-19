@@ -2,6 +2,18 @@
 
 Jodgati connects businesses in the Nagpur industrial cluster. Create an account, list stock privately, request a replacement part and arrange pickup once a supplier confirms availability.
 
+## Live demo
+
+**https://dede-semeiologic-supermodestly.ngrok-free.dev**
+
+On the first visit, ngrok shows a warning page. Choose **Visit Site**. The sign-in page lists the demo accounts and their shared password. Choose an account to fill the form. All businesses and stock are synthetic.
+
+1. Sign in as `buyer@example.org`. In **Find a part**, enter `6205-2RS1 C3`, turn on **Line stopped** and confirm.
+2. In a private window, sign in as `dealer@example.org`. Open **Supplier inbox** and reply.
+3. As the buyer, reserve the offer. The pickup address and a six-digit code appear. The dealer verifies the code to complete the pickup.
+
+`reviewer@example.org` opens **Review** for approvals and the dashboard. The Capture phone app in `capture/` reads part markings from photos and registers stock. It runs in Expo Go and is shown in the demo video. It is not hosted publicly.
+
 ## Finding a replacement
 
 Choose the same part type in **Find a part** and **Inventory**. For spreadsheets or auto-detection, enter the full marking in the Part column and put the piece count in Qty.
