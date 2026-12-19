@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from . import parsers as P
 from .normalise import Normalised, normalise
+from .spares import parse_spare
 from .spec import Reason, Spec
 
 
@@ -87,6 +88,15 @@ def _blank(text: str, spans: list[tuple[int, int]]) -> str:
 
 
 def identify(text: str, aliases: dict[str, str] | None = None) -> IdentifyResult:
+    # Parse before quantity extraction so that M10 x 40 never means 40 pieces.
+    recognised, spare = parse_spare(text)
+    if recognised:
+        result = IdentifyResult(raw=text, norm=text.strip())
+        if spare:
+            result.candidates.append(Candidate(spare.id, P.display(spare.id), spare.family, "designation"))
+        else:
+            result.question = Reason("what_part", {})
+        return result
     n = normalise(text)
     res = IdentifyResult(raw=text, norm=n.text, qty=n.qty, unit=n.unit, qty_flag=n.qty_flag, urgency=n.urgency)
 

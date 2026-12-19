@@ -35,6 +35,14 @@ def evidence(raw: str) -> Evidence:
 
 
 def assess(requested: str, offered: str) -> tuple[str, str]:
+    from .engine import identify
+
+    result = identify(requested)
+    if result.ok and result.best.family != "BRG-DGBB":
+        other = identify(offered)
+        if other.ok and result.best.spec_id == other.best.spec_id:
+            return "EXACT", result.best.display
+        return "NONE", "Part specifications differ"
     a, b = evidence(requested), evidence(offered)
     if not a.designation or a.designation != b.designation:
         return "NONE", "Different or unsupported designation"

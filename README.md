@@ -1,6 +1,19 @@
 # Jodgati
 
-Jodgati connects businesses in the Nagpur industrial cluster. Create an account, list stock privately, request a bearing and arrange pickup once a supplier confirms availability.
+Jodgati connects businesses in the Nagpur industrial cluster. Create an account, list stock privately, request a replacement part and arrange pickup once a supplier confirms availability.
+
+## Finding a replacement
+
+Choose the same part type in **Find a part** and **Inventory**. For spreadsheets or auto-detection, enter the full marking in the Part column and put the piece count in Qty.
+
+| Part | Example marking |
+| --- | --- |
+| Metric fasteners | `Nut M8`, `Bolt M10 x 40 hex 8.8`, `Screw M6x20 socket`, `Washer M8 flat`, `Stud M12x80` |
+| Bearing or oil seal | `6205-2RS1 C3`, `35x52x7 TC NBR` |
+| V-belt or roller chain | `B-42`, `08B-1` |
+| Other factory spares | `OEM Siemens 3RT2016-1BB41` |
+
+For other spares, select **Other / OEM** and enter the manufacturer and full catalogue number. The app adds the OEM prefix. Fastener matching keeps the supplied pitch, length, style and grade. Confirm fit and material against the machine specification before pickup.
 
 ## Run locally
 
@@ -11,7 +24,7 @@ The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehea
 ## First accounts and pickup
 
 1. Register with a work email, business details and a passphrase of at least 15 characters. Save the recovery code in a password manager. A password reset consumes that code and signs out all existing sessions. The app does not send verification or recovery emails.
-2. In **Inventory**, enter a full marking such as `6205-2RS1 C3` and the total on hand. CSV and XLSX files support a preview and column mapping. Saving sets each total, including existing reservations. Only matching, complete bearing designations are eligible for requests.
+2. In **Inventory**, enter the part marking and total on hand. CSV and XLSX files support a preview and column mapping. Saving sets each total, including existing reservations.
 3. In **Account**, submit a pickup address, phone and preparation time. Have the operator grant reviewer access to a separate, independently verified account. From `server/` run the following command with the reviewer's real email.
 
    ```sh

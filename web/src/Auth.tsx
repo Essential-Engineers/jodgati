@@ -84,7 +84,7 @@ export default function Auth({ signedIn, backup, start = "register" }: {
     <div className="auth-photo">
       <div className="wordmark"><Bearing color="white" />Jodgati</div>
       <div className="auth-caption">
-        <h2>Find the right bearing.</h2>
+        <h2>Find the right spare.</h2>
         <p>Check nearby stock and arrange pickup with local suppliers.</p>
       </div>
     </div>

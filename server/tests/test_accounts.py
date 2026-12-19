@@ -105,14 +105,22 @@ def test_secure_and_limited(client, monkeypatch):
         assert r.status_code == (400 if i < 8 else 429)
 
 
-def test_account_isolation_and_reservation(client):
+@pytest.mark.parametrize("stock, wanted", [
+    (PART, PART), ("Nut M8", "M8 nut"), ("Hex bolt M10 x 40 mm 8.8", "M10×40 hex bolt 8.8"),
+    ("OEM Siemens 3RT2016-1BB41", "OEM SIEMENS 3RT2016-1BB41"),
+    ("B-42", "B42"), ("35x52x7 TC", "TC 35*52*7"), ("08B-1", "08B-1"),
+])
+def test_account_isolation_and_reservation(client, stock, wanted):
     buyer = client
     register(buyer, "buyer")
     seller = TestClient(app)
     register(seller, "seller")
     assert seller.post("/api/account/pickup", json=PICKUP).is_success
-    assert seller.post("/api/stock", json={"qty": 4, "marking": PART}).is_success
+    assert seller.post("/api/stock", json={"qty": 4, "marking": stock}).is_success
     assert seller.post("/api/stock", json={"qty": 5, "marking": "6205"}).status_code == 422
+    mismatch = {"qty": 3, "family": "NUT", "marking": "Bolt M8x40"}
+    assert seller.post("/api/stock", json=mismatch).status_code == 422
+    assert buyer.post("/api/requests", json=dict(mismatch, user_id=1)).status_code == 422
     line = seller.get("/api/stock?member_id=2").json()["lines"][0]
     imp = seller.post("/api/stock/import", data={"member_id": 2},
                       files={"file": ("a.csv", b"Part,Qty\n6205,2")}).json()
@@ -136,7 +144,7 @@ def test_account_isolation_and_reservation(client):
     assert sum(x["count"] for x in areas.json()["areas"]) == 1 and PICKUP["phone"] not in areas.text
     assert buyer.get("/api/stock?member_id=2").status_code == 403
     url = "/api/requests"
-    payload = {"user_id": 1, "marking": PART, "qty": 2}
+    payload = {"user_id": 1, "marking": wanted, "qty": 2}
     assert seller.post(url, json=payload).status_code == 403
     url += "/" + str(buyer.post(url, json=payload).json()["id"])
     assert seller.get(url).status_code == 403

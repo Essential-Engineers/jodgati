@@ -61,7 +61,7 @@ export default function Network({ req }: { req: any }) {
     </section>
     <section className="panel trail">
       <h2>Request timeline</h2>
-      {!activity.length ? <div className="empty"><b>Ready to search</b><p>Enter the full marking on the bearing or box.</p></div> :
+      {!activity.length ? <div className="empty"><b>Ready to search</b><p>Enter the marking on the failed part, box or machine nameplate.</p></div> :
         <ol>{activity.map((event: any, i: number) => <li key={i}>
           <time>{simTime(event.at)}</time>
           {event.type.startsWith("WAVE") ? "Wave " + event.type.slice(-1) + " · " + event.payload.asked + " suppliers contacted" :

@@ -188,9 +188,9 @@ export default function Live({ actor, lang }: { actor: Session; lang: string }) 
           </div>}
           <fieldset disabled={busy}>
             {state === "IDENTIFIED" && <>
-              <h3>Confirm the bearing marking</h3>
+              <h3>Confirm the replacement part</h3>
               <p>{req.label}</p>
-              <p>Check the number, seal and clearance on the part or box. Suppliers will see the quantity and area.</p>
+              <p>Check the code, dimensions and grade against the original part. Suppliers will see the marking, quantity and area.</p>
               <button className="primary" onClick={() => action(path + "/confirm")}>{t[0]}</button>
               <button className="quiet" onClick={() => action(path + "/cancel", { user_id: user, kind: "cancel" }, true)}>Edit details</button>
               <button className="quiet" onClick={() => action(path + "/cancel", { user_id: user, kind: "cancel" })}>Discard</button>

@@ -291,7 +291,13 @@ SEAL_SUFFIX = {"open": "", "shield1": "Z", "shield2": "ZZ", "contact1": "RS", "c
 
 
 def display(spec_id: str) -> str:
+    from .spares import FASTENERS
+
     s = Spec.parse(spec_id)
+    if s.family in FASTENERS:
+        return f"{s.family.title()} {s.dims}"
+    if s.family == "OEM":
+        return f"OEM {s.dims}"
     if s.family == "BRG-DGBB":
         row = bearing_by_dims().get(s.dims)
         base = row.designation if row else s.dims

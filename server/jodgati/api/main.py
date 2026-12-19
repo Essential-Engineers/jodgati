@@ -492,7 +492,24 @@ def vouch(member_id: int, body: Approval):
         return {"id": m.id, "vouched": True}
 
 
+def verified_part(marking: str, family: str):
+    result = identify(marking)
+    if not result.ok:
+        raise HTTPException(422, "Enter one complete part code, a nut size, a bolt size and length, "
+                            "or OEM followed by the manufacturer and part number.")
+    if family and result.best.family != family:
+        raise HTTPException(422, "The marking does not match the selected part type.")
+    if result.best.family == "BRG-DGBB":
+        tier, reason = assess(marking, marking)
+        if tier != "EXACT":
+            raise HTTPException(422, reason)
+    else:
+        reason = result.best.display
+    return result.best, reason
+
+
 class StockEntry(BaseModel):
+    family: str = Field("", max_length=20)
     marking: str = Field(min_length=1, max_length=100)
     qty: int = Field(strict=True, ge=1, le=1000000)
 
@@ -500,9 +517,9 @@ class StockEntry(BaseModel):
 @app.post("/api/stock")
 def set_quantity(body: StockEntry):
     row = intake.parse_row(body.marking.strip(), body.qty)
-    tier, reason = assess(body.marking, body.marking)
-    if tier != "EXACT" or row["status"] != "ok" or not row["spec_id"].startswith("BRG-DGBB:"):
-        raise HTTPException(422, reason if tier != "EXACT" else "Check the complete bearing designation.")
+    verified_part(body.marking, body.family)
+    if row["status"] != "ok":
+        raise HTTPException(422, "Check the marking and quantity in pieces.")
     with db() as s:
         member = s.get(Member, access._actor.get()["member_id"])
         return intake.commit_rows(s, member, [row], "web")
@@ -723,6 +740,7 @@ def review_drop(item_id: int):
 
 
 class RequestIn(BaseModel):
+    family: str = Field("", max_length=20)
     user_id: int
     marking: str = Field(min_length=1, max_length=100)
     budget_min: int = Field(60, strict=True, gt=0, le=1440)
@@ -737,13 +755,10 @@ class RequestIn(BaseModel):
 def create_request(body: RequestIn):
     with db() as s:
         u = _user(s, body.user_id)
-        result = identify(body.marking)
-        tier, reason = assess(body.marking, body.marking)
-        if not result.ok or tier != "EXACT" or result.best.family != "BRG-DGBB":
-            raise HTTPException(422, reason if tier != "EXACT" else "Check the complete bearing designation")
+        part, reason = verified_part(body.marking, body.family)
         if body.urgency not in ("line_down", "planned", "24h"):
             raise HTTPException(422, "Invalid urgency")
-        r = flow.create_request(s, u, result.best.spec_id, body.qty, body.urgency, note=body.note,
+        r = flow.create_request(s, u, part.spec_id, body.qty, body.urgency, note=body.note,
                                 raw_text=body.marking, budget_min=body.budget_min, draft=True,
                                 baseline_days=body.baseline_hours / 24, hourly_rate=body.hourly_rate)
         return {"id": r.id, "status": r.status, "evidence": reason}

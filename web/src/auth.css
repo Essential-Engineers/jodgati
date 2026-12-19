@@ -36,9 +36,15 @@
 .account-grid .ack input { width:20px; height:20px; margin:0; }
 .account-grid .panel small { margin-top:4px; }
 .stock-entry { display:flex; align-items:end; flex-wrap:wrap; gap:12px; margin:14px 0; }
-.stock-entry label:first-child { flex:1 1 240px; }
+.part-field { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:10px 14px; }
+.part-field small { grid-column:1/-1; }
+.stock-entry .part-field { flex:1 1 480px; }
+.stock-entry { align-items:start; }
+.stock-entry button { margin-top:29px; }
+.search .inputs { margin-top:18px; grid-template-columns:1fr 1fr; }
+@media(max-width:520px) { .part-field { grid-template-columns:1fr; } }
 .stock-entry button { height:45px; }
-.stock-entry label:nth-child(2) { width:130px; }
+.stock-entry > label { width:130px; }
 .area-map { position:relative; margin:16px 0; border:1px solid var(--rule); border-radius:6px; overflow:hidden; }
 .area-map img { display:block; width:100%; height:auto; }
 .area-map .marker { position:absolute; display:flex; align-items:center; gap:6px; transform:translate(-8px,-50%); pointer-events:none; }

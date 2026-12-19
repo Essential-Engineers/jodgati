@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { post } from "./api";
 import { Icon } from "./Icons";
+import PartField, { partDetails } from "./PartField";
 
 export const formatRs = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
 const messages = {
-  en: ["Find a bearing", "Part number", "Photo", "Vernier", "Quantity", "Needed within", "Line stopped", "Find nearby stock"],
+  en: ["Find a factory spare", "Part details", "Photo", "Bearing size", "Quantity", "Needed within", "Line stopped", "Find nearby stock"],
   hi: ["पुर्जा खोजें", "पार्ट नंबर", "फ़ोटो", "वर्नियर", "मात्रा", "समय सीमा", "लाइन बंद है", "आसपास स्टॉक खोजें"],
   mr: ["सुटा भाग शोधा", "भाग क्रमांक", "फोटो", "व्हर्नियर", "संख्या", "वेळ मर्यादा", "लाइन बंद आहे", "जवळचा साठा शोधा"],
 };
@@ -43,28 +44,28 @@ export default function Search({ user, lang, created, initial }: {
       setMode(0);
     });
   }
-  async function submit() {
+  async function submit(form: HTMLFormElement) {
     const r = await post("/api/requests", {
-      user_id: user, marking: mark, qty, urgency: down ? "line_down" : "planned",
+      user_id: user, ...partDetails(form), qty, urgency: down ? "line_down" : "planned",
       hourly_rate: hourly, baseline_hours: baseline, budget_min: minutes,
     });
     created(r.id);
   }
   return <section className="panel search" lang={lang}>
     <h2>{t[0]}</h2>
-    <div className="drawing">
+    {mode === 1 && <div className="drawing">
       <img src="/bearing.png" alt="Example 6205 ball bearing with dimension lines" />
       <span className="outside">Ø 52 mm</span><span className="inside">Ø 25 mm</span>
       <span className="width">15 mm</span><b>6205-2RS1<br />C3</b>
-    </div>
+    </div>}
     <div className="methods">
       {(["tag", "vernier"] as const).map((icon, i) => <button key={icon} aria-pressed={mode === i}
         onClick={() => { setMode(i); setError(""); setHint(""); }}><Icon name={icon} />{t[i === 0 ? 1 : 3]}</button>)}
     </div>
-    {mode === 0 ? <form onSubmit={e => { e.preventDefault(); run(submit); }}>
+    {mode === 0 ? <form onSubmit={e => { e.preventDefault(); run(() => submit(e.currentTarget)); }}>
       {hint && <p className="notice">{hint}</p>}
+      <PartField initial={mark} />
       <div className="inputs">
-        <label>{t[1]}<input required placeholder="e.g. 6205-2RS1 C3" maxLength={100} value={mark} onChange={e => setMark(e.target.value)} /></label>
         <div><label htmlFor="qty">{t[4]}</label><div className="stepper">
           <button type="button" aria-label="Decrease quantity" onClick={() => setQty(Math.max(1, qty - 1))}><Icon name="minus" /></button>
           <input id="qty" required type="number" min="1" max="1000000" value={qty || ""} onChange={e => setQty(+e.target.value)} />

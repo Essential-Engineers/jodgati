@@ -2,13 +2,9 @@ import { useEffect, useState } from "react";
 import type { Session } from "./App";
 import { get, patch, post, postForm } from "./api";
 
-const FAMILIES = [
-  { id: "", label: "All parts" },
-  { id: "BRG-DGBB", label: "Bearings" },
-  { id: "SEAL-RSS", label: "Oil seals" },
-  { id: "VBELT", label: "V-belts" },
-  { id: "CHAIN", label: "Chain" },
-];
+import PartField, { families, partDetails } from "./PartField";
+
+const FAMILIES = [{ id: "", label: "All parts" }, ...families];
 
 const REASON: Record<string, string> = {
   no_match: "Not recognised",
@@ -101,7 +97,7 @@ export default function Stores({ actor }: { actor: Session }) {
         const data = new FormData(form);
         setBusy(true);
         try {
-          await post("/api/stock", { marking: data.get("marking"), qty: Number(data.get("qty")) });
+          await post("/api/stock", { ...partDetails(form), qty: Number(data.get("qty")) });
           form.reset();
           setQ(""); setFamily("");
           setMsg("Quantity saved.");
@@ -109,10 +105,10 @@ export default function Stores({ actor }: { actor: Session }) {
         } catch (e: any) { setMsg(e.message); }
         finally { setBusy(false); }
       }}>
-        <label>Bearing marking<input name="marking" maxLength={100} required placeholder="e.g. 6205-2RS1 C3" /></label>
+        <PartField />
         <label>Total on hand<input type="number" required name="qty" min={1} max={1000000} /></label>
         <button disabled={busy}>Set quantity</button>
-        <small style={{width:"100%"}}>Enter the full marking, including seal and clearance. Saving replaces the quantity for this marking.</small>
+        <small style={{width:"100%"}}>Saving replaces the quantity for this specification.</small>
       </form>
       <div className="stores-head">
         <div className="uploads">
@@ -231,7 +227,7 @@ export default function Stores({ actor }: { actor: Session }) {
           </thead>
           <tbody>
             {data && !data.lines.length && <tr><td colSpan={6}>{q || family ?
-              "No parts match this filter." : "Your inventory is empty. Add a bearing or import a sheet with Part and Qty columns."}</td></tr>}
+              "No parts match this filter." : "Your inventory is empty. Add a part or import a sheet with Part and Qty columns."}</td></tr>}
             {data?.lines.map((l: any) => (
               <tr key={l.id} className={l.stale ? "stale" : ""}>
                 <td>{l.label}</td>
