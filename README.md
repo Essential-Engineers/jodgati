@@ -54,11 +54,9 @@ The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehea
 4. In a separate browser profile, a buyer can request that marking and confirm the search. The supplier responds in **Supplier inbox**. When the buyer reserves, pickup contact details become visible. Travel estimates use approximate area centres. Confirm the price, location and exact part directly.
 5. The default hold is two hours. Show the six-digit code at pickup. The supplier verifies it to deduct stock. Codes expire after 15 minutes or five failed attempts. Buyers can regenerate a code after 15 seconds. Confirm receipt and close the request or mark the line restarted.
 
-## Record the demo
+## Rehearsal data
 
-`./record-demo.sh` builds the web app, creates fresh rehearsal data in its own folder (`server/data/rehearsal-<time>/`), starts a private server on port 8766 and records the buyer and a dealer side by side with captions, from request to "Line restarted". The video lands in `recordings/` (about 90 seconds, 1920x1080). It needs ffmpeg and a Playwright Chromium (`cd web && npx playwright install chromium` once, if none is cached).
-
-To present live instead, run `JODGATI_DATA=server/data/rehearsal server/.venv/bin/python -m jodgati.manage seed-rehearsal` from the repo root, start the server with the same `JODGATI_DATA`, and sign in with the logins it prints (`buyer@example.org`, `dealer@example.org`, `storekeeper@example.org`, `reviewer@example.org`, and `newmember@example.org`, which is waiting for review). It refuses to write to the accounts database or to a folder that already has accounts.
+To try the full flow locally, run `JODGATI_DATA=server/data/rehearsal server/.venv/bin/python -m jodgati.manage seed-rehearsal` from the repo root, start the server with the same `JODGATI_DATA`, and sign in with the logins it prints (`buyer@example.org`, `dealer@example.org`, `storekeeper@example.org`, `reviewer@example.org`, and `newmember@example.org`, which is waiting for review). It refuses to write to the accounts database or to a folder that already has accounts.
 
 ## Three-phone demo
 
