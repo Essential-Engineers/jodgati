@@ -69,7 +69,7 @@ def decision(s, req, deal, now):
             not eligible_marking(req.spec_id, req.raw_text, line.raw_texts)):
         return None
     arrival, result = estimate(now, req.needed_by_at, member.prep_min, b.distance_km, member.approval_min)
-    result.update(id=b.id, tier="EXACT", km=round(b.distance_km, 1), quantity=req.qty,
+    result.update(id=b.id, type=deal.type, tier="EXACT", km=round(b.distance_km, 1), quantity=req.qty,
                   pending=bool(member.approval_min), name=None if member.approval_min else member.name,
                   evidence=assess(req.raw_text, line.raw_texts[0])[1] if line.raw_texts and req.raw_text else req.spec_id)
     return arrival, result

@@ -49,6 +49,7 @@
  "deal.offer": "Offer from {holder} ({km} km)\nContact: {contact}, {phone}\nPart: {part}\n{tier_line}\n{terms}",
  "deal.revealed": "Offer sent. Requester: {requester}, {contact}, {phone}.",
  "deal.sell": "Sell, price on call",
+ "deal.share": "Emergency factory share. Agree terms directly before pickup.",
  "deal.sell_price": "Sell at Rs {price} per piece",
  "deal.tier_exact": "Exact match.",
  "deal.tier_other": "{tier}: {reasons}. Your engineer must confirm before use.",

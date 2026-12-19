@@ -82,6 +82,8 @@ export default function Search({ user, lang, created, initial }: {
         {down ? <button type="button" className="rate" aria-expanded={options}
           onClick={() => setOptions(!options)}>{formatRs(hourly)} / hour</button> : <span>Planned request</span>}
       </div>
+      {down ? <p className="notice">Emergency request · Nearby factories with matching surplus can share a spare.</p>
+        : <small>Production halted? Turn on “{t[6]}” to request emergency help from other factories.</small>}
       {down && options && <div className="cost-inputs">
         <label>Cost per hour (₹)<input type="number" min={0} required value={hourly} onChange={e => setHourly(+e.target.value)} /></label>
         <label>Assumed outage (hours)<input type="number" required min={1} max={720} value={baseline}

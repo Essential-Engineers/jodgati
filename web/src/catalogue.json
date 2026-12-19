@@ -1,0 +1,14 @@
+[
+  {"family":"NUT","marking":"Nut M10 hex class 8","detail":"DIN 934 · zinc-plated steel","source":"Accu","url":"https://www.accu.co.uk/hexagon-nuts/495885-HPN-M10-V2-C8-Z"},
+  {"family":"NUT","marking":"Nut M8 hex class 8","detail":"DIN 934 · zinc-plated steel","source":"Fabory","url":"https://www.fabory.com/en_NL/hexagon-nut-din-934-steel-zinc-plated-%7C8%7C-m8/p/01300080001"},
+  {"family":"NUT","marking":"Nut M12 hex class 8","detail":"DIN 934 · zinc-plated steel","source":"Accu","url":"https://www.accu.co.uk/hexagon-nuts/495886-HPN-M12-V2-C8-Z"},
+  {"family":"BOLT","marking":"Bolt M10 x 40 hex 8.8","detail":"DIN 931 · zinc-plated steel","source":"Accu","url":"https://www.accu.co.uk/metric-hexagon-bolts/640183-SEB-M10-40-8-8-BZP"},
+  {"family":"BOLT","marking":"Bolt M8 x 30 hex 8.8","detail":"DIN 931 · high tensile steel","source":"Accu","url":"https://www.accu.co.uk/metric-hexagon-bolts/640152-SEB-M8-30-8-8"},
+  {"family":"SCREW","marking":"Screw M6 x 20 socket 12.9","detail":"DIN 912 · full thread","source":"Accu","url":"https://www.accu.co.uk/metric-cap-head-screws/16076-SSCF-M6-20-12-9"},
+  {"family":"WASHER","marking":"Washer M8 flat A2","detail":"DIN 125 · stainless steel, 16 mm OD","source":"Accu","url":"https://www.accu.co.uk/metric-flat-washers/72496-HPW-M8-A2"},
+  {"family":"WASHER","marking":"Washer M10 plain 100 HV","detail":"DIN 126 · hot-dip galvanised steel","source":"Fabory","url":"https://www.fabory.com/en_NL/plain-washer-din-126-steel-hot-dip-galvanized-100-hv-m10/p/38740100001"},
+  {"family":"BRG-DGBB","marking":"6204-2RS1 C3","detail":"Deep groove ball bearing","source":"SKF","url":"https://www.emarketplace.in.skf.com/deep-groove-ball-bearing/6204-2rs1c3"},
+  {"family":"BRG-DGBB","marking":"6205-2RS1 C3","detail":"Deep groove ball bearing","source":"SKF","url":"https://www.emarketplace.in.skf.com/deep-groove-ball-bearing/6205-2rs1c3"},
+  {"family":"BRG-DGBB","marking":"6206-2RS1 C3","detail":"Deep groove ball bearing","source":"SKF","url":"https://www.emarketplace.in.skf.com/deep-groove-ball-bearing/6206-2rs1-c3"},
+  {"family":"OEM","marking":"OEM Siemens 3RT2016-1BB41","detail":"Power contactor","source":"Siemens","url":"https://support.industry.siemens.com/teddatasheet/?caller=SIOS&format=pdf&language=en&mlfbs=3RT2016-1BB41"}
+]

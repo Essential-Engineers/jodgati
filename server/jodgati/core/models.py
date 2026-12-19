@@ -195,7 +195,7 @@ class Deal(Base):
     broadcast_id: Mapped[int] = mapped_column(ForeignKey("broadcast.id"))
     holder_member_id: Mapped[int] = mapped_column(ForeignKey("member.id"))
     holder_user_id: Mapped[int | None] = mapped_column(Integer)
-    type: Mapped[str | None] = mapped_column(String(8))  # sell | borrow
+    type: Mapped[str | None] = mapped_column(String(8))  # sell | borrow | share
     price: Mapped[float | None] = mapped_column(Float)
     due_date: Mapped[dt.datetime | None] = mapped_column(DateTime)
     offered_spec_id: Mapped[str] = mapped_column(String(120))

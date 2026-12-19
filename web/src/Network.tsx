@@ -3,6 +3,7 @@ import { Icon } from "./Icons";
 import { get, simTime } from "./api";
 
 const labels: Record<string, string> = {
+  NEW_STOCK: "New stock available · Business contacted",
   IDENTIFIED: "Check the part before sending", BROADCASTING: "Search started",
   OFFERED: "Confirmed offer received", ACCEPTED: "Stock reserved", IN_TRANSIT: "Pickup verified",
   DELIVERED: "Delivery confirmed", CLOSED: "Request closed", UNFILLED: "Search ended without an offer",

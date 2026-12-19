@@ -143,6 +143,31 @@ def _wave_candidates(s: Session, req: Request, wave: int) -> list:
 def _send_wave(s: Session, req: Request, wave: int) -> int:
     cands = _wave_candidates(s, req, wave)
     req.wave = wave
+    return _broadcast(s, req, cands, f"WAVE_{wave}")
+
+
+def check_emergency_stock(s: Session, member_id: int) -> None:
+    """After the final wave, new stock or approval can still rescue a stopped line."""
+    member = s.get(Member, member_id)
+    if not member.vouched_by or member.status != "active":
+        return
+    stock = select(Stock.spec_id).where(Stock.member_id == member_id,
+                                        Stock.qty > Stock.minimum_keep + Stock.reserved_qty)
+    asked = select(Broadcast.request_id).where(Broadcast.member_id == member_id)
+    pending = select(Request).where(
+        Request.status.in_(ACTIVE), Request.urgency == "line_down", Request.wave == 3,
+        Request.needed_by_at > clock.now(), Request.requester_member_id != member_id,
+        Request.spec_id.in_(stock), Request.id.not_in(asked))
+    for req in s.scalars(pending):
+        requester = s.get(Member, req.requester_member_id)
+        matches = find_matches(s, req.spec_id, requester, clock.now(), req.qty, req.raw_text)
+        eligible = [m for m in matches if m.member.id == member_id and m.tier == Tier.EXACT]
+        if eligible:
+            _broadcast(s, req, eligible, "NEW_STOCK")
+
+
+def _broadcast(s: Session, req: Request, cands: list, event: str) -> int:
+    wave = req.wave
     now = clock.now()
     requester = s.get(Member, req.requester_member_id)
     for m in cands:
@@ -156,7 +181,7 @@ def _send_wave(s: Session, req: Request, wave: int) -> int:
             continue
         for u in member_users(s, m.member.id, "holder"):
             _send_alert(s, u, req, b, m, requester)
-    log(s, "request", req.id, f"WAVE_{wave}", asked=len(cands))
+    log(s, "request", req.id, event, asked=len(cands))
     ru = s.get(User, req.requester_user_id)
     if cands and now < req.needed_by_at:
         notify(s, ru, "req.wave_sent", wave=wave, n=len(cands))
@@ -259,12 +284,17 @@ def cancel_request(s: Session, req: Request, user: User) -> None:
 
 def reply(s: Session, broadcast_id: int, user: User, kind: str, direct=False) -> str:
     """Holder reply (BC-5, BC-8, BC-9). Idempotent. Returns an outcome code."""
-    if kind not in ("have", "no", "equivalent"):
+    if kind not in ("have", "no", "equivalent", "share"):
         raise FlowError("bad_reply")
     b = s.get(Broadcast, broadcast_id)
     if b is None or b.member_id != user.member_id or "holder" not in user.roles:
         raise FlowError("not_found")
     req = s.get(Request, b.request_id)
+    sharing = kind == "share"
+    if sharing:
+        if not direct or req.urgency != "line_down" or s.get(Member, user.member_id).type != "factory":
+            raise FlowError("Sharing is available to factories for emergency requests.")
+        kind = "have"
     now = clock.now()
     if req.status in ACTIVE and now >= req.needed_by_at:
         _advance(s, req)
@@ -290,10 +320,10 @@ def reply(s: Session, broadcast_id: int, user: User, kind: str, direct=False) ->
         notify(s, user, "alert.ask_equiv_part")
         return "ask_equiv"
     offered = stock.spec_id if stock else req.spec_id
-    return start_deal(s, b, user, offered, direct=direct)
+    return start_deal(s, b, user, offered, direct=direct, sharing=sharing)
 
 
-def start_deal(s: Session, b: Broadcast, user: User, offered_spec_id: str, direct=False) -> str:
+def start_deal(s: Session, b: Broadcast, user: User, offered_spec_id: str, direct=False, sharing=False) -> str:
     req = s.get(Request, b.request_id)
     if b.member_id != user.member_id or req.status not in ACTIVE or "holder" not in user.roles:
         raise FlowError("Invalid offer")
@@ -312,7 +342,7 @@ def start_deal(s: Session, b: Broadcast, user: User, offered_spec_id: str, direc
         req.first_yes_at = clock.now()
     log(s, "deal", deal.id, "DRAFT", request_id=req.id, tier=tier.value)
     if direct:
-        deal.type = "sell"
+        deal.type = "share" if sharing else "sell"
         return propose(s, deal)
     L = user.lang
     notify(s, user, "deal.ask_type", buttons=[[btn(L, "b.sell", f"dl:{deal.id}:sell"),
@@ -378,7 +408,8 @@ def propose(s: Session, deal: Deal) -> str:
     hu = s.get(User, deal.holder_user_id)
     b = s.get(Broadcast, deal.broadcast_id)
     L = ru.lang
-    terms = (t(L, "deal.sell_price", price=int(deal.price)) if deal.type == "sell" and deal.price
+    terms = (t(L, "deal.share") if deal.type == "share"
+             else t(L, "deal.sell_price", price=int(deal.price)) if deal.type == "sell" and deal.price
              else t(L, "deal.sell") if deal.type == "sell"
              else t(L, "deal.borrow", date=deal.due_date.strftime("%d %b")))
     tier_line = (t(L, "deal.tier_exact") if deal.tier == "EXACT"

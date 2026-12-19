@@ -21,6 +21,13 @@ Use Python 3.12 with uv and Node 22. From this checkout run `./run.sh` and visit
 
 The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehearsal databases are separate. There is no default login, presenter access, automatic sample stock or reset endpoint. The test suite creates an isolated temporary database. Keep private data and credentials out of Git.
 
+## Emergency sharing between factories
+
+1. A factory can request and supply parts from the same account. To supply, submit pickup details under **Account**, get approval through **Review** and list stock under **Inventory**. Set **Keep for us** to protect your own production reserve. Available pieces equal the total minus that reserve and outstanding pickups.
+2. When production stops, turn on **Line stopped** under **Find a part** and confirm the request. Only eligible businesses with matching stock can offer a spare. Once the last search wave finishes, new stock entries and approvals can still trigger an alert before the deadline.
+3. Keep Jodgati open. The inbox badge and browser tab show pending requests and pickups. A banner links to the inbox from other pages. Emergency requests appear first. Alerts refresh every three seconds while the page is active.
+4. Choose **Share spare** to offer an emergency transfer or **Offer for sale** for a sale. Both sides agree terms directly. Sharing uses the same reservation and pickup code as a sale. Collection deducts stock once. There is no automatic loan or return tracking.
+
 ## First accounts and pickup
 
 1. Register with a work email, business details and a passphrase of at least 15 characters. Save the recovery code in a password manager. A password reset consumes that code and signs out all existing sessions. The app does not send verification or recovery emails.
@@ -31,7 +38,7 @@ The default SQLite database is `server/data/jodgati-accounts.db`. Existing rehea
    .venv/bin/python -m jodgati.manage grant-reviewer reviewer@example.org
    ```
 
-   This ends that user's sessions. Sign in again and open **Review**. Confirm the business and contact details independently before approval. Reviewers cannot approve themselves. Use `revoke-reviewer` to remove reviewer access. Registration alone does not establish identity.
+   This ends that user's sessions. Sign in again and open **Review**. Confirm the business and contact details independently before approval. The only active reviewer can use **Review → Approve my factory** to confirm their own factory’s pickup details. The audit log records self-approval. With multiple reviewers, a different reviewer must approve the factory. Use `revoke-reviewer` to remove reviewer access. Registration alone does not establish identity.
 4. In a separate browser profile, a buyer can request that marking and confirm the search. The supplier responds in **Supplier inbox**. When the buyer reserves, pickup contact details become visible. Travel estimates use approximate area centres. Confirm the price, location and exact part directly.
 5. The default hold is two hours. Show the six-digit code at pickup. The supplier verifies it to deduct stock. Codes expire after 15 minutes or five failed attempts. Buyers can regenerate a code after 15 seconds. Confirm receipt and close the request or mark the line restarted.
 

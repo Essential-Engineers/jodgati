@@ -461,18 +461,31 @@ def pickup(body: PickupIn):
         return access.accounts.describe(s, s.get(Account, actor["user_id"]))
 
 
+def sole_factory_reviewer(s, actor):
+    member = s.get(Member, actor["member_id"])
+    if not member or member.type != "factory" or member.status != "active":
+        return False
+    users = s.scalars(select(User).join(Account, Account.user_id == User.id).where(Account.disabled.is_(False)))
+    admins = [(u.id, u.member_id) for u in users if "admin" in u.roles]
+    return admins == [(actor["user_id"], member.id)]
+
+
 @app.get("/api/approvals")
 def approvals():
     with db() as s:
+        actor = access._actor.get()
+        allow_self = sole_factory_reviewer(s, actor)
         rows = s.execute(select(Member, Account).join(User, User.member_id == Member.id)
                          .join(Account, Account.user_id == User.id).where(
                              Member.vouched_by.is_(None), Member.phone.is_not(None),
-                             Member.id != access._actor.get()["member_id"], Account.disabled.is_(False)))
+                             Account.disabled.is_(False)))
         return [{"id": m.id, "business": m.name, "area": m.area, "email": a.email,
-                 "phone": m.phone, "pickup": m.contact_name} for m, a in rows]
+                 "phone": m.phone, "pickup": m.contact_name, "own": m.id == actor["member_id"]}
+                for m, a in rows if allow_self or m.id != actor["member_id"]]
 
 
 class Approval(BaseModel):
+    self_approve: bool = False
     pickup: str
     phone: str
 
@@ -480,15 +493,19 @@ class Approval(BaseModel):
 @app.post("/api/members/{member_id}/vouch")
 def vouch(member_id: int, body: Approval):
     actor = access._actor.get()
-    if actor["member_id"] == member_id:
-        raise HTTPException(403, "A different reviewer must approve your business.")
+    own = actor["member_id"] == member_id
     with db() as s:
+        if own and not (body.self_approve and sole_factory_reviewer(s, actor)):
+            raise HTTPException(403, "Only the sole reviewer can confirm their own factory.")
+        if body.self_approve and not own:
+            raise HTTPException(403, "Self-approval only applies to your own factory.")
         m = s.get(Member, member_id)
         if not m or not m.phone or (m.phone, m.contact_name) != (body.phone, body.pickup):
             raise HTTPException(409, "Refresh the list and verify the current pickup details.")
         if not m.vouched_by:
             m.vouched_by, m.trust = f"reviewer:{actor['user_id']}", max(m.trust, 0.8)
-            log(s, "member", m.id, "VOUCHED", reviewer=actor["user_id"])
+            log(s, "member", m.id, "VOUCHED", reviewer=actor["user_id"], self_approved=own)
+            flow.check_emergency_stock(s, m.id)
         return {"id": m.id, "vouched": True}
 
 
@@ -522,7 +539,9 @@ def set_quantity(body: StockEntry):
         raise HTTPException(422, "Check the marking and quantity in pieces.")
     with db() as s:
         member = s.get(Member, access._actor.get()["member_id"])
-        return intake.commit_rows(s, member, [row], "web")
+        result = intake.commit_rows(s, member, [row], "web")
+        flow.check_emergency_stock(s, member.id)
+        return result
 
 
 @app.get("/api/stock")
@@ -564,6 +583,7 @@ def patch_stock(stock_id: int, body: StockPatch):
             raise HTTPException(409, "Quantity must cover the minimum and all reservations")
         if body.confirm or body.qty is not None:
             ln.last_confirmed_at = clock.now()
+        flow.check_emergency_stock(s, ln.member_id)
         return _stock_out(s, ln)
 
 
@@ -678,6 +698,7 @@ def stock_commit(imp_id: int):
             raise HTTPException(409, "Stock changed. Upload again for a fresh preview.")
         source = imp.mapping.get("source", "excel")
         res = intake.commit_rows(s, s.get(Member, imp.member_id), imp.rows, source)
+        flow.check_emergency_stock(s, imp.member_id)
         _IMPORT_TABLES.pop(imp_id, None)
         imp.status = "committed"
         return res
@@ -721,7 +742,10 @@ def review_fix(item_id: int, body: FixIn):
             access.check_member(item.member_id)
         if item is None:
             raise HTTPException(404)
-        return intake.fix_review_item(s, item, body.text, body.qty)
+        result = intake.fix_review_item(s, item, body.text, body.qty)
+        if result["status"] == "ok":
+            flow.check_emergency_stock(s, item.member_id)
+        return result
 
 
 @app.post("/api/review/{item_id}/drop")
@@ -828,16 +852,26 @@ def inbox(user_id: int):
     with db() as s:
         user = _user(s, user_id)
         rows = []
-        for b in s.scalars(select(Broadcast).filter_by(member_id=user.member_id).order_by(Broadcast.id.desc())):
-            req = s.get(Request, b.request_id)
-            if req.status in flow.ACTIVE and not b.reply and req.needed_by_at > clock.now():
+        member = s.get(Member, user.member_id)
+        pending = (select(Broadcast, Request, Member.area)
+                   .join(Request, Broadcast.request_id == Request.id)
+                   .join(Member, Member.id == Request.requester_member_id)
+                   .join(Stock, Stock.id == Broadcast.stock_id)
+                   .where(Broadcast.member_id == member.id, Broadcast.reply.is_(None),
+                          Request.status.in_(flow.ACTIVE), Request.needed_by_at > clock.now(),
+                          Stock.member_id == member.id, Stock.qty >= Stock.minimum_keep + Stock.reserved_qty + Request.qty)
+                   .order_by((Request.urgency == "line_down").desc(), Request.needed_by_at))
+        if member.vouched_by and member.status == "active":
+            for b, req, area in s.execute(pending):
                 rows.append({"request_id": req.id, "id": b.id, "part": req.raw_text, "qty": req.qty,
-                             "area": s.get(Member, req.requester_member_id).area, "wave": b.wave})
+                             "area": area, "wave": b.wave, "deadline": req.needed_by_at,
+                             "emergency": req.urgency == "line_down",
+                             "can_share": member.type == "factory" and req.urgency == "line_down"})
         holds = s.scalars(select(Deal).filter_by(holder_member_id=user.member_id, status="ACCEPTED"))
         pickup_rows = []
         for deal in holds:
             req = s.get(Request, deal.request_id)
-            pickup_rows.append({"id": deal.id, "request_id": req.id, "part": req.raw_text, "qty": req.qty,
+            pickup_rows.append({"id": deal.id, "type": deal.type, "request_id": req.id, "part": req.raw_text, "qty": req.qty,
                                 "buyer": s.get(Member, req.requester_member_id).name, "expires": deal.expires_at})
         return {"alerts": rows, "holds": pickup_rows}
 
