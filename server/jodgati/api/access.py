@@ -16,7 +16,7 @@ _actor = ContextVar("actor", default=None)
 # Local three-phone demo: one operator drives every persona, so there are no logins.
 # main.py refuses this mode unless the data folder is separate and the host is localhost.
 DEMO = os.getenv("JODGATI_DEMO") == "1"
-PUBLIC = {("GET", "/api/health"), ("GET", "/api/auth/areas")} | {
+PUBLIC = {("GET", "/api/health"), ("GET", "/api/auth/areas"), ("GET", "/api/auth/demo-logins")} | {
     ("POST", "/api/auth/" + action) for action in ("register", "login", "recover", "logout")
 }
 

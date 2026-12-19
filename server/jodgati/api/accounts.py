@@ -154,6 +154,19 @@ def areas():
     return list(AREAS)
 
 
+@router.get("/demo-logins")
+def demo_logins():
+    """Shared rehearsal logins for a public demo copy. Off unless JODGATI_SHOW_LOGINS=1."""
+    from ..core.models import DATA_DIR
+
+    path = DATA_DIR / "rehearsal-logins.txt"
+    if os.getenv("JODGATI_SHOW_LOGINS") != "1" or not path.exists():
+        raise HTTPException(404)
+    first, *rows = path.read_text(encoding="utf-8").splitlines()
+    logins = [row.split(None, 1) for row in rows if row.strip()]
+    return {"password": first.rsplit(": ", 1)[1], "logins": [{"email": e, "role": r} for e, r in logins]}
+
+
 @router.post("/register", status_code=201)
 def register(body: Registration, request: Request, response: Response):
     if body.area not in AREAS:

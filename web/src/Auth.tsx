@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { get, post } from "./api";
 import { Bearing } from "./Icons";
 import type { Session } from "./App";
@@ -53,6 +53,8 @@ export default function Auth({ signedIn, backup, start = "register" }: {
   const [areas, setAreas] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState<{ password: string; logins: { email: string; role: string }[] }>();
+  const form = useRef<HTMLFormElement>(null);
   const register = mode === "register";
   const login = mode === "login";
   useEffect(() => {
@@ -61,6 +63,18 @@ export default function Auth({ signedIn, backup, start = "register" }: {
       .catch(() => { if (active) setError("Areas could not load. Refresh to try again."); });
     return () => { active = false; };
   }, [register, backup]);
+  useEffect(() => {
+    get<NonNullable<typeof demo>>("/api/auth/demo-logins").then(d => {
+      setDemo(d);
+      setMode(m => m === "register" ? "login" : m);
+    }).catch(() => setDemo(undefined));
+  }, []);
+  function fill(email: string) {
+    const el = form.current;
+    if (!el || !demo) return;
+    (el.elements.namedItem("email") as HTMLInputElement).value = email;
+    (el.elements.namedItem("password") as HTMLInputElement).value = demo.password;
+  }
   function change(next: Mode) {
     setMode(next);
     setError("");
@@ -96,8 +110,17 @@ export default function Auth({ signedIn, backup, start = "register" }: {
         </button>
       </div>}
       {backup ? <Backup code={backup.recovery} done={() => signedIn(backup.actor)} /> :
-        <form key={mode} className="auth-form" onSubmit={submit}>
+        <form key={mode} ref={form} className="auth-form" onSubmit={submit}>
           <div><h1>{heading[mode]}</h1><p>{sub[mode]}</p></div>
+          {login && demo && <div className="demo-logins">
+            <strong>Demo accounts for judges</strong>
+            <span>Synthetic data. Password for every account: <code>{demo.password}</code></span>
+            <ul>{demo.logins.map(l => <li key={l.email}>
+              <button type="button" className="text-link" onClick={() => fill(l.email)}>{l.email}</button>
+              <small>{l.role}</small>
+            </li>)}</ul>
+            <small>Choose an account to fill the form, then sign in.</small>
+          </div>}
           {register && <label>Full name<input name="name" autoComplete="name" required minLength={2} maxLength={80} /></label>}
           <label>Work email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
           {mode === "recover" && <label>Recovery code<input name="recovery" autoComplete="off" required maxLength={100} /></label>}
